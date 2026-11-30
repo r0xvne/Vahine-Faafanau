@@ -1,6 +1,6 @@
 // Fichier généré par outils/build-sw.py : ne pas modifier à la main.
 // Met tout le site en mémoire sur l'appareil pour qu'il marche sans internet.
-const VERSION = "20261130-103410";
+const VERSION = "20261130-104004";
 const CACHE = "faafanau-" + VERSION;
 const FICHIERS = [
  "./",
@@ -17,6 +17,7 @@ const FICHIERS = [
  "icone-512.png",
  "icone-maskable-512.png",
  "index.html",
+ "installer.html",
  "jeu-legislation.html",
  "jeu-metrorragies-t3.html",
  "jeu-perinee.html",

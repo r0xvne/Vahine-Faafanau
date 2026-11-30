@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Installer Vahine fa'afānau</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="icon" type="image/png" href="icone-192.png">
+<meta name="theme-color" content="#b0164f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fa'afānau">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf8f5,#131417);--card:light-dark(#fff,#1c1d22);--ink:light-dark(#1b1b22,#ececf1);--soft:light-dark(#5f606b,#a7a9b4);--line:light-dark(#e8e3dd,#2d2f36);--accent:light-dark(#b0164f,#ff7aa5);--accent-bg:light-dark(#fbe9ef,#2c1820)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,sans-serif}
+.wrap{max-width:520px;margin:0 auto;padding:40px 22px 60px;text-align:center}
+.logo{width:96px;height:96px;border-radius:22px;display:block;margin:0 auto 18px}
+h1{font-size:28px;line-height:1.15;margin:0 0 6px}
+.sub{color:var(--soft);margin:0 0 28px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 28px;border-radius:27px;border:0;background:var(--accent);color:#fff;font:inherit;font-weight:700;font-size:18px;cursor:pointer;text-decoration:none}
+.btn.ghost{background:transparent;color:var(--accent);border:2px solid var(--accent);min-height:46px;font-size:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;text-align:left;margin:0 0 18px}
+.card h2{font-size:18px;margin:0 0 12px}
+ol{margin:0;padding-left:0;list-style:none;counter-reset:e}
+li{counter-increment:e;display:flex;gap:12px;align-items:flex-start;margin:0 0 14px}
+li:last-child{margin:0}
+li::before{content:counter(e);flex:none;width:30px;height:30px;border-radius:50%;background:var(--accent-bg);color:var(--accent);font-weight:700;display:grid;place-items:center}
+.ico{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:7px;background:var(--accent-bg);color:var(--accent);vertical-align:middle;margin:0 2px}
+.ico svg{width:18px;height:18px}
+.note{color:var(--soft);font-size:15px;margin:22px 0 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="wrap">
+<img class="logo" src="icone-512.png" alt="">
+<h1>Vahine fa'afānau</h1>
+<p class="sub">Cours et jeux de révision maïeutique, même sans internet.</p>
+
+<p id="deja" hidden><strong>L'application est déjà installée sur cet appareil.</strong></p>
+
+<div id="bloc-bouton" hidden>
+ <button class="btn" id="installer" type="button">Installer l'application</button>
+ <p class="note">Un clic, puis « Installer » dans la fenêtre qui s'ouvre.</p>
+</div>
+
+<div class="card" id="bloc-ios" hidden>
+ <h2>Sur iPhone et iPad (dans Safari)</h2>
+ <ol>
+  <li><span>Touche le bouton <b>Partager</b> <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></svg></span> en bas (iPhone) ou en haut (iPad) de l'écran.</span></li>
+  <li><span>Fais défiler et touche <b>Sur l'écran d'accueil</b> <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg></span>, puis <b>Ajouter</b>.</span></li>
+  <li><span>Ouvre l'app avec l'icône rose et connecte-toi une première fois avec internet.</span></li>
+ </ol>
+ <p class="note" id="pas-safari" hidden>Tu n'es pas dans Safari : copie le lien de cette page et ouvre-le dans Safari.</p>
+</div>
+
+<div class="card" id="bloc-mac" hidden>
+ <h2>Sur Mac (dans Safari)</h2>
+ <ol>
+  <li><span>Menu <b>Fichier</b>, puis <b>Ajouter au Dock</b>.</span></li>
+  <li><span>Ouvre l'app depuis le Dock et connecte-toi une première fois avec internet.</span></li>
+ </ol>
+</div>
+
+<div class="card" id="bloc-autre" hidden>
+ <h2>Sur Android, Windows ou Chromebook</h2>
+ <ol>
+  <li><span>Ouvre ce lien dans <b>Chrome</b> ou <b>Edge</b>.</span></li>
+  <li><span>Menu <b>⋮</b>, puis <b>Installer l'application</b> (ou l'icône d'installation à droite de la barre d'adresse).</span></li>
+ </ol>
+</div>
+
+<p><a class="btn ghost" href="index.html">Ouvrir le site sans l'installer</a></p>
+<p class="note">Accès réservé aux adresses e-mail autorisées.</p>
+</main>
+<script>
+(function(){
+ if("serviceWorker" in navigator){try{navigator.serviceWorker.register("sw.js").catch(function(){});}catch(e){}}
+ var $=function(i){return document.getElementById(i);};
+ var ua=navigator.userAgent;
+ var ios=/iPad|iPhone|iPod/.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+ var mac=!ios&&/Macintosh/.test(ua);
+ var safari=/Safari/.test(ua)&&!/CriOS|FxiOS|EdgiOS|Chrome|Edg\//.test(ua);
+ if(matchMedia("(display-mode: standalone)").matches||navigator.standalone){$("deja").hidden=false;return;}
+ if(ios){$("bloc-ios").hidden=false;if(!safari)$("pas-safari").hidden=false;}
+ else if(mac&&safari){$("bloc-mac").hidden=false;}
+ else{$("bloc-autre").hidden=false;}
+ var ev=null;
+ addEventListener("beforeinstallprompt",function(e){e.preventDefault();ev=e;$("bloc-bouton").hidden=false;$("bloc-autre").hidden=true;});
+ $("installer").onclick=function(){if(!ev)return;ev.prompt();ev.userChoice.then(function(c){if(c&&c.outcome==="accepted"){$("bloc-bouton").hidden=true;$("deja").hidden=false;}});ev=null;};
+ addEventListener("appinstalled",function(){$("bloc-bouton").hidden=true;$("deja").hidden=false;});
+})();
+</script>
+</body>
+</html>
