@@ -61,6 +61,10 @@ input:focus{border-color:var(--accent);outline:none}
 .game p{margin:0;color:var(--soft);font-size:15px}
 .game .st{margin-top:auto;padding-top:8px;font-size:14px;font-weight:700;color:var(--c,var(--accent))}
 .game .st.new{color:var(--soft);font-weight:400}
+.onglets{display:flex;gap:6px;margin:24px 0 4px;background:var(--card);border:1px solid var(--line);padding:5px;border-radius:999px;max-width:420px}
+.onglets button{flex:1;min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--soft);font-weight:700;font-size:16px}
+.onglets button.on{background:var(--accent);color:#fff}
+.game .tag{align-self:flex-start;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--accent-bg);color:var(--accent)}
 .rank{list-style:none;margin:0;padding:0}
 .rank li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .rank li:last-child{border:0}
@@ -127,8 +131,12 @@ input:focus{border-color:var(--accent);outline:none}
 <section id="ecran-jeux" hidden>
  <div class="stats">
   <div class="stat"><b id="s-temps">0 min</b><span>de révision au total</span></div>
-  <div class="stat"><b id="s-jeux">0</b><span id="s-jeux-l">jeu commencé</span></div>
+  <div class="stat"><b id="s-jeux">0</b><span id="s-jeux-l">ouvert</span></div>
   <div class="stat"><b id="s-der">—</b><span>dernière révision</span></div>
+ </div>
+ <div class="onglets" role="tablist" aria-label="Choisir une section">
+  <button type="button" id="o-cours" role="tab">Cours</button>
+  <button type="button" id="o-jeux" role="tab">Jeux</button>
  </div>
  <div id="liste"></div>
  <h2>Classement du temps de révision</h2>
@@ -254,9 +262,15 @@ function ilya(iso){
  return j===1?"hier":"il y a "+j+" j";
 }
 
+var onglet=ls.get("hub:onglet")||"cours";
+function choisir(o){onglet=o;ls.set("hub:onglet",o);
+ ["cours","jeux"].forEach(function(x){var b=$("o-"+x);b.classList.toggle("on",x===o);b.setAttribute("aria-selected",x===o);});afficher();}
+$("o-cours").onclick=function(){choisir("cours");};$("o-jeux").onclick=function(){choisir("jeux");};
+function estCours(j){return j.type==="cours";}
 function afficher(){
+ ["cours","jeux"].forEach(function(x){var b=$("o-"+x);b.classList.toggle("on",x===onglet);b.setAttribute("aria-selected",x===onglet);});
  var themes=[],parTheme={};
- JEUX.forEach(function(j){if(!parTheme[j.theme]){parTheme[j.theme]=[];themes.push(j.theme);}parTheme[j.theme].push(j);});
+ JEUX.filter(function(j){return onglet==="cours"?estCours(j):!estCours(j);}).forEach(function(j){if(!parTheme[j.theme]){parTheme[j.theme]=[];themes.push(j.theme);}parTheme[j.theme].push(j);});
  var couleurs=["--t1","--t2","--t3","--t4"],cont=$("liste");cont.textContent="";
  themes.forEach(function(t,ti){
   var h=document.createElement("h2");h.textContent=t;cont.appendChild(h);
@@ -267,7 +281,13 @@ function afficher(){
    var h3=document.createElement("h3");h3.textContent=j.titre;
    var p=document.createElement("p");p.textContent=j.desc||"";
    var st=document.createElement("span");
-   if(r&&(r.secondes>0||r.sessions>0)){st.className="st";st.textContent=duree(r.secondes)+" · "+r.sessions+" session"+(r.sessions>1?"s":"")+" · "+ilya(r.maj_le);}
+   var e=(r&&r.etat)||{};
+   if(estCours(j)){
+    var lu=e[j.id+"-lu"]==="1",mx=+e[j.id+"-max"]||0;
+    if(lu){st.className="st";st.textContent="✓ Lu · "+duree(r.secondes)+" de lecture";}
+    else if(r&&r.secondes>0){st.className="st";st.textContent="Lu à "+mx+" % · "+ilya(r.maj_le);}
+    else{st.className="st new";st.textContent="Pas encore ouvert";}
+   }else if(r&&(r.secondes>0||r.sessions>0)){st.className="st";st.textContent=duree(r.secondes)+" · "+r.sessions+" session"+(r.sessions>1?"s":"")+" · "+ilya(r.maj_le);}
    else{st.className="st new";st.textContent="Pas encore commencé";}
    a.appendChild(h3);a.appendChild(p);a.appendChild(st);g.appendChild(a);
   });
@@ -276,7 +296,7 @@ function afficher(){
  var tot=0,n=0,der=null;
  Object.keys(lignes).forEach(function(k){var r=lignes[k];tot+=r.secondes||0;if(r.sessions>0)n++;if(!der||r.maj_le>der)der=r.maj_le;});
  $("s-temps").textContent=duree(tot);$("s-jeux").textContent=n+" / "+JEUX.length;
- $("s-jeux-l").textContent=n>1?"jeux commencés":"jeu commencé";$("s-der").textContent=ilya(der);
+ $("s-jeux-l").textContent="cours et jeux ouverts";$("s-der").textContent=ilya(der);
 }
 
 async function classement(){

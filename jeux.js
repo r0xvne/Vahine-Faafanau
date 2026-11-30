@@ -1,8 +1,31 @@
-// Liste des jeux du site. Pour ajouter un jeu :
+// Liste des cours et des jeux du site. Pour ajouter un jeu :
 // 1. déposer son fichier jeu-xxx.html à côté des autres
 // 2. ajouter une ligne ici (id unique, cles = débuts des clés localStorage du jeu)
 // 3. coller les 4 lignes <script> dans le <head> du jeu (config.js, supabase, jeux.js, sync.js)
 window.JEUX = [
+  // ---------- COURS (type: "cours") ----------
+  { id: "cours-rcf-polycopie", type: "cours", titre: "RCF : bases physiologiques et hypoxie pendant le travail", theme: "Grossesse et accouchement",
+    desc: "Le polycopié complet : physiologie, paramètres, classifications, types d'hypoxie, cas cliniques.",
+    fichier: "cours-rcf-polycopie.html", cles: ["cours-rcf-polycopie-"] },
+  { id: "cours-rcf-fiche", type: "cours", titre: "Fiche RCF : analyse, hypoxie et prise en charge", theme: "Grossesse et accouchement",
+    desc: "La fiche de synthèse pour réviser vite.",
+    fichier: "cours-rcf-fiche.html", cles: ["cours-rcf-fiche-"] },
+  { id: "cours-metrorragies-t1", type: "cours", titre: "Métrorragies du 1er trimestre et fausses couches", theme: "Grossesse et accouchement",
+    desc: "Démarche diagnostique et prise en charge des saignements du début de grossesse.",
+    fichier: "cours-metrorragies-t1.html", cles: ["cours-metrorragies-t1-"] },
+  { id: "cours-toxo-rubeole", type: "cours", titre: "Toxoplasmose et rubéole pendant la grossesse", theme: "Infections et grossesse",
+    desc: "Le polycopié sur les deux infections, dépistage et conduite à tenir.",
+    fichier: "cours-toxo-rubeole.html", cles: ["cours-toxo-rubeole-"] },
+  { id: "cours-rubeole", type: "cours", titre: "Rubéole et grossesse : cours complet", theme: "Infections et grossesse",
+    desc: "Sérologie, risque selon le terme, vaccination.",
+    fichier: "cours-rubeole.html", cles: ["cours-rubeole-"] },
+  { id: "cours-reeducation-perineale", type: "cours", titre: "Rééducation périnéale : polycopié", theme: "Rééducation périnéale",
+    desc: "Le cours complet de 14 h, avec les schémas.",
+    fichier: "cours-reeducation-perineale.html", cles: ["cours-reeducation-perineale-"] },
+  { id: "cours-incontinence", type: "cours", titre: "L'incontinence urinaire", theme: "Rééducation périnéale",
+    desc: "Types d'IU, physiologie, examens, traitements et rééducation.",
+    fichier: "cours-incontinence.html", cles: ["cours-incontinence-"] },
+  // ---------- JEUX ----------
   { id: "revisions-maieutique", titre: "Révisions maïeutique", theme: "Grossesse et accouchement",
     desc: "Le grand jeu de révision : questions, cartes et défis sur tous les cours.",
     fichier: "jeu-revisions-maieutique.html", cles: ["maieutique-jeux-v1"] },
