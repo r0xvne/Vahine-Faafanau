@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="jeux.js"></script>
+<script src="sync.js" data-jeu="rcf"></script>
+
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lecture de RCF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study, calm and clinical
+   IDEA the CTG paper strip from the salle de naissance, read with the transmission grid
+   PICTURE the simulated tracé itself (RCF + tocométrie) on orange-gridded paper, full width
+   COLOUR white paper, orange grid, black ink trace, maternity rose accent, green / red for the correction
+   TYPE Atkinson Hyperlegible 700 + 400
+   LAYOUT title + case chips, strip full width, context then the grid of questions; one column on phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#131417);--ink:light-dark(#1b1b22,#ececf1);--soft:light-dark(#5b5d69,#a7a9b4);--line:light-dark(#e4e2dd,#2d2f36);--panel:light-dark(#f7f6f3,#1b1c21);--paper:light-dark(#fffaf6,#1c1917);--grid:light-dark(#f7d2be,#3e2e26);--grid2:light-dark(#eea07c,#704632);--band:light-dark(#fdebe1,#2a201b);--trace:light-dark(#111111,#f4f4f4);--toco:light-dark(#2b4c9a,#93b2ff);--accent:light-dark(#b0164f,#ff7aa5);--ok:light-dark(#17774c,#62d69d);--ko:light-dark(#bf2f28,#ff857d);--okbg:light-dark(#e8f6ee,#15291f);--kobg:light-dark(#fdeceb,#2e1817)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 64px}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px}
+h1{font-size:clamp(30px,4.4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.sub{color:var(--soft);margin:6px 0 0;max-width:62ch}
+.score{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.score b{font-size:32px;line-height:1;color:var(--accent)}
+.score span{color:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 14px}
+.chip{min-width:44px;height:44px;padding:0 12px;border-radius:22px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+.chip.on{border-color:var(--accent);background:var(--accent);color:var(--bg)}
+.chip.done{border-color:var(--ok)}
+.chip.done:not(.on){color:var(--ok)}
+.chip:focus-visible,.opt:focus-within,.btn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.casehead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 16px;margin-bottom:8px}
+.casehead h2{font-size:22px;margin:0}
+.casehead small{color:var(--soft)}
+.strip{overflow-x:auto;border:1.5px solid var(--grid2);border-radius:10px;background:var(--paper);-webkit-overflow-scrolling:touch}
+.strip svg{display:block}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--soft);font-size:14px;margin:8px 0 0}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px;border-radius:2px}
+.ctx{margin:18px 0 0;padding:14px 16px;background:var(--panel);border-left:4px solid var(--accent);border-radius:6px}
+.ctx b{display:block;margin-bottom:2px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}
+.q{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--bg)}
+.q.wide{grid-column:1/-1}
+.q h3{font-size:17px;margin:0}
+.q .h{color:var(--soft);font-size:14px;margin:0 0 8px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{position:relative;display:flex}
+.opt input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.opt span{display:flex;align-items:center;min-height:44px;padding:8px 14px;border:1.5px solid var(--line);border-radius:22px;font-size:15px;line-height:1.25}
+.q.wide .opt{flex:1 1 100%}
+.q.wide .opt span{border-radius:10px;width:100%}
+.opt input:checked+span{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);font-weight:700}
+.q.ok{border-color:var(--ok);background:var(--okbg)}
+.q.ko{border-color:var(--ko);background:var(--kobg)}
+.opt.right span{border-color:var(--ok);border-style:solid;box-shadow:inset 0 0 0 1.5px var(--ok)}
+.fb{margin:10px 0 0;font-size:15px}
+.fb b{color:var(--ok)}
+.q.ko .fb b{color:var(--ko)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+.btn{min-height:48px;padding:0 22px;border-radius:24px;border:0;background:var(--accent);color:var(--bg);font:inherit;font-weight:700;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.msg{color:var(--soft)}
+.syn{margin-top:16px;padding:14px 16px;border-radius:10px;background:var(--panel)}
+.syn h3{margin:0 0 4px;font-size:18px}
+details{margin-top:28px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{white-space:nowrap}
+@media(max-width:700px){.grid{grid-template-columns:minmax(0,1fr)}table{font-size:13px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div>
+<h1>Lecture de RCF</h1>
+<p class="sub">Dix tracés simulés. Lis chaque tracé, coche un choix par critère, puis corrige.</p>
+</div>
+<div class="score"><b id="sc">0</b><span id="scd">/ 0 point</span></div>
+</header>
+
+<nav class="chips" id="chips" aria-label="Choisir un cas"></nav>
+
+<section>
+<div class="casehead"><h2 id="ttl">Cas 1</h2><small id="meta"></small></div>
+<div class="strip" id="strip"></div>
+<div class="legend"><span><i style="background:var(--trace)"></i>RCF (bpm)</span><span><i style="background:var(--toco)"></i>Tocométrie (mmHg)</span><span>1 grand carreau = 1 min · zone teintée = 110–160 bpm · fais défiler le tracé</span></div>
+<div class="ctx" id="ctx"></div>
+</section>
+
+<form id="form" class="grid" autocomplete="off"></form>
+<div class="bar">
+<button class="btn" id="go" type="button">Corriger</button>
+<button class="btn ghost" id="next" type="button">Cas suivant</button>
+<button class="btn ghost" id="redo" type="button">Recommencer ce cas</button>
+<span class="msg" id="msg"></span>
+</div>
+<div id="syn"></div>
+
+<details>
+<summary>Rappel des seuils (CNGOF 2007)</summary>
+<div class="scroll"><table>
+<thead><tr><th>Niveau</th><th>RDB (bpm)</th><th>Variabilité</th><th>Ralentissements</th></tr></thead>
+<tbody>
+<tr><td>Normal</td><td>110–160</td><td>6–25</td><td>Aucun</td></tr>
+<tr><td>Quasi-normal</td><td>160–180 ; 100–110</td><td>3–5 pendant &lt; 40 min</td><td>Précoces ; variables &lt; 60 s et &lt; 60 bpm ; prolongé isolé &lt; 3 min</td></tr>
+<tr><td>Intermédiaire</td><td>&gt; 180 isolé ; 90–100</td><td>3–5 pendant &gt; 40 min ; &gt; 25</td><td>Tardifs non répétés ; variables &lt; 60 s et ≥ 60 bpm ; prolongé &gt; 3 min</td></tr>
+<tr><td>Pathologique</td><td>&gt; 180 + autre critère ; &lt; 90</td><td>3–5 pendant &gt; 60 min ; sinusoïdal</td><td>Tardifs répétés ; variables &gt; 60 s ou sévères ; prolongés répétés</td></tr>
+<tr><td>Préterminal</td><td colspan="3">Absence totale de variabilité (&lt; 3 bpm) et de réactivité, avec ou sans ralentissements ou bradycardie</td></tr>
+</tbody></table></div>
+<p class="msg">Plusieurs critères d'un même niveau font monter d'un niveau. Tracés générés pour l'entraînement, d'après tes cours : ce ne sont pas des enregistrements réels.</p>
+</details>
+</div>
+
+<script>
+{
+const Q=[
+ {k:'rdb',t:'Rythme de base',h:'Hors ralentissements, sur la partie la plus récente du tracé',o:['< 90','90–100','100–110','110–160','160–180','> 180']},
+ {k:'var',t:'Variabilité',h:'Amplitude hors ralentissements',o:['Absente (< 3)','Réduite (3–5)','Normale (6–25)','Augmentée (> 25)','Sinusoïdale']},
+ {k:'acc',t:'Accélérations',h:'> 15 bpm pendant > 15 s',o:['Présentes','Absentes']},
+ {k:'dec',t:'Ralentissements',h:'Type dominant',o:['Aucun','Précoces','Variables typiques','Variables atypiques','Tardifs','Prolongé (> 3 min)']},
+ {k:'cu',t:'Activité utérine',h:'Fréquence et repos entre deux CU',o:['Normale (≤ 5 CU/10 min, repos > 90 s)','Hypercinésie (> 5 CU/10 min, repos court)']},
+ {k:'cl',t:'Classification CNGOF',h:'5 niveaux',o:['Normal','Quasi-normal','Intermédiaire','Pathologique','Préterminal']},
+ {k:'hyp',t:'Type de stress',h:'Approche physiologique',wide:1,o:['Aucun stress','Stress non hypoxique (infection)','Hypoxie aiguë','Hypoxie subaiguë','Hypoxie évolutive compensée','Hypoxie évolutive décompensée','Hypoxie chronique']},
+ {k:'pec',t:'Prise en charge',h:'La conduite la plus adaptée',wide:1,o:[
+  'Poursuivre le travail, surveillance habituelle',
+  'Réduire le stress : baisser ou arrêter le Syntocinon, DLG, remplissage, tocolyse si hypercinésie ; réévaluer à 30–60 min, seconde ligne si besoin',
+  'Réanimation intra-utérine immédiate ; extraction si l’hypoxie persiste 10–15 min malgré la tocolyse',
+  'Règle des 3-6-9 : alerter, chercher la cause ; accident → naissance la plus rapide possible',
+  'Mesures correctives rapides et naissance rapide si pas d’amélioration',
+  'Naissance immédiate : senior, anesthésiste, pédiatre, bloc prêt',
+  'Éviter tout stress hypoxique supplémentaire, prévenir l’équipe, accélérer la naissance',
+  'Traiter la cause infectieuse, surveillance rapprochée, seuil d’extraction abaissé']}
+];
+const P=Q.find(q=>q.k==='pec').o;
+
+// ---- cases ----
+const C=[
+{seed:11,min:30,meta:'39+2 SA · primipare · 5 cm',ctx:'Travail spontané, poche intacte, pas de facteur de risque. Tracé d’admission en salle de naissance.',
+ base:m=>140,v:m=>13,cu:{first:100,every:180,dur:70,amp:50},acc:[3,9.5,15,21.5,27],dec:()=>null,
+ ans:{rdb:'110–160',var:'Normale (6–25)',acc:'Présentes',dec:'Aucun',cu:'Normale (≤ 5 CU/10 min, repos > 90 s)',cl:'Normal',hyp:'Aucun stress',pec:P[0]},
+ exp:{rdb:'Ligne de base stable autour de 140 bpm.',var:'Oscillations d’environ 10 à 15 bpm.',acc:'Plusieurs hausses de plus de 15 bpm pendant plus de 15 s.',dec:'Aucune baisse liée aux contractions.',cu:'Environ 3 CU par 10 min, repos bien supérieur à 90 s.',cl:'Tous les critères sont normaux.',hyp:'Sans ralentissement, il n’y a pas de stress hypoxique.',pec:'Tracé normal : on poursuit la surveillance.'},
+ syn:'Tracé de référence. Garde-le en tête pour comparer les autres cas.'},
+{seed:23,min:30,meta:'39 SA · 2e pare · 8 cm',ctx:'Travail spontané rapide, poche rompue, liquide clair. Tête bien engagée.',
+ base:m=>135,v:m=>11,cu:{first:80,every:180,dur:75,amp:60},acc:[5,17.5],dec:(j,r)=>({t:'early',depth:20+r()*8}),
+ ans:{rdb:'110–160',var:'Normale (6–25)',acc:'Présentes',dec:'Précoces',cu:'Normale (≤ 5 CU/10 min, repos > 90 s)',cl:'Quasi-normal',hyp:'Aucun stress',pec:P[0]},
+ exp:{rdb:'Ligne de base stable vers 135 bpm.',var:'Environ 10 bpm.',acc:'Deux accélérations nettes.',dec:'Chaque baisse est le miroir de la CU : début, nadir et fin calés sur le début, l’acmé et la fin. Uniformes, autour de 20 bpm. Ce sont des précoces (mécanorécepteurs, compression de la tête).',cu:'Environ 3 CU par 10 min.',cl:'Les ralentissements précoces classent le tracé quasi-normal au CNGOF (FIGO : normal).',hyp:'Réflexe mécanique de la tête qui descend, sans hypoxie.',pec:'Rien à corriger : surveillance habituelle.'},
+ syn:'Précoces = synchrones et uniformes. Ils sont rares et bénins, souvent en fin de dilatation.'},
+{seed:37,min:30,meta:'40+1 SA · primipare · 6 cm',ctx:'Travail spontané sous péridurale, liquide clair. Tracé jusque-là normal.',
+ base:m=>142,v:m=>12,cu:{first:90,every:180,dur:70,amp:55},acc:[4.5,14.5,25],dec:(j,r)=>(j%3===2?null:{t:'vt',depth:30+r()*15,dur:36+r()*14}),
+ ans:{rdb:'110–160',var:'Normale (6–25)',acc:'Présentes',dec:'Variables typiques',cu:'Normale (≤ 5 CU/10 min, repos > 90 s)',cl:'Quasi-normal',hyp:'Aucun stress',pec:P[0]},
+ exp:{rdb:'Ligne de base stable vers 140 bpm.',var:'Environ 10 à 15 bpm, y compris dans les ralentissements.',acc:'Présentes, en plus des épaules autour des ralentissements.',dec:'Chute brutale en V, moins de 60 s et moins de 60 bpm, avec une petite accélération avant et après (épaules). Pas sur toutes les CU. Ce sont des variables typiques (baroréflexe, compression du cordon).',cu:'Environ 3 CU par 10 min.',cl:'Variables de moins de 60 s et 60 bpm : quasi-normal.',hyp:'Compression mécanique avec RDB et variabilité normaux : pas d’hypoxie.',pec:'Surveillance habituelle.'},
+ syn:'Variables typiques + RDB stable + variabilité normale = pas d’hypoxie. Ce qui doit t’alerter, c’est leur évolution.'},
+{seed:41,min:30,meta:'40+2 SA · primipare · 7 cm',ctx:'Déclenchement, Syntocinon en cours. Tracé d’admission normal, RDB à 140 bpm avec accélérations.',
+ base:m=>m<8?144:m<24?144+(m-8)*1.45:167,v:m=>11,cu:{first:70,every:165,dur:65,amp:62},acc:[],
+ dec:(j,r,u)=>{const m=u.p/60;if(m<8)return{t:'vt',depth:35+r()*8,dur:42+r()*6};if(m<17)return{t:'va',depth:55+r()*8,dur:62+r()*8};return{t:'va',depth:68+r()*10,dur:75+r()*10};},
+ ans:{rdb:'160–180',var:'Normale (6–25)',acc:'Absentes',dec:'Variables atypiques',cu:'Normale (≤ 5 CU/10 min, repos > 90 s)',cl:'Pathologique',hyp:'Hypoxie évolutive compensée',pec:P[1]},
+ exp:{rdb:'La ligne de base monte d’environ 145 à 165 bpm : en fin de tracé, 160–180.',var:'Conservée (environ 10 bpm) entre les ralentissements.',acc:'Disparues, alors que le tracé d’admission en avait (décharge de catécholamines).',dec:'De plus en plus profonds et longs : plus de 60 s, perte des épaules, remontée lente. Ce sont des variables atypiques.',cu:'Environ 3,5 CU par 10 min, repos autour de 100 s.',cl:'Variables de plus de 60 s : pathologique.',hyp:'Ralentissements qui s’aggravent, RDB qui monte, variabilité conservée : le fœtus compense. Hypoxie évolutive compensée.',pec:'Fœtus qui compense : on réduit le stress (le Syntocinon en premier) et on réévalue.'},
+ syn:'Hypoxie évolutive : stress hypoxique, puis réponse exagérée, puis montée de la ligne de base. Tant que la variabilité tient, il compense.'},
+{seed:53,min:30,meta:'41 SA · primipare · 9 cm',ctx:'Syntocinon depuis 6 h, liquide teinté. Tracé d’admission normal à 140 bpm avec accélérations.',
+ base:m=>184+Math.sin(m/2.3)*2,v:m=>3.8,cu:{first:90,every:180,dur:70,amp:60},acc:[],dec:(j,r)=>({t:'late',depth:16+r()*6}),
+ ans:{rdb:'> 180',var:'Réduite (3–5)',acc:'Absentes',dec:'Tardifs',cu:'Normale (≤ 5 CU/10 min, repos > 90 s)',cl:'Pathologique',hyp:'Hypoxie évolutive décompensée',pec:P[4]},
+ exp:{rdb:'Ligne de base vers 185 bpm, un peu instable.',var:'Environ 3 à 4 bpm : réduite.',acc:'Aucune.',dec:'Baisses lentes qui commencent après le début de la CU, nadir après l’acmé, peu profondes, après chaque CU : tardifs répétés (chémorécepteurs).',cu:'Environ 3 CU par 10 min.',cl:'Plus de 180 bpm associé à d’autres critères, tardifs répétés : pathologique.',hyp:'RDB élevé, perte de variabilité et d’accélérations après un admission normale : le fœtus ne compense plus.',pec:'Décompensation : mesures correctives immédiates, naissance rapide sans amélioration.'},
+ syn:'La perte de variabilité marque le passage de la compensation à la décompensation (redistribution plus profonde, vasoconstriction cérébrale).'},
+{seed:67,min:26,meta:'39+5 SA · 3e pare · 6 cm',ctx:'Travail spontané, présentation haute et mobile. La sage-femme vient de rompre la poche (minute 17).',
+ base:m=>140,v:m=>12,cu:{first:100,every:180,dur:70,amp:55},acc:[3.5,9,14],dec:()=>null,prol:{start:1060,depth:68},
+ ans:{rdb:'110–160',var:'Normale (6–25)',acc:'Présentes',dec:'Prolongé (> 3 min)',cu:'Normale (≤ 5 CU/10 min, repos > 90 s)',cl:'Pathologique',hyp:'Hypoxie aiguë',pec:P[3]},
+ exp:{rdb:'Avant l’événement, environ 140 bpm. La chute brutale est un ralentissement, pas un nouveau RDB.',var:'Normale avant la chute, réduite dans le ralentissement.',acc:'Présentes avant l’événement.',dec:'Chute brutale sous 80 bpm qui dure plus de 5 min sans récupérer : ralentissement prolongé.',cu:'Environ 3 CU par 10 min : pas de cause iatrogène utérine.',cl:'Bradycardie sous 90 bpm de plus de 3 min : pathologique (FIGO : ralentissement de plus de 5 min).',hyp:'Tracé normal puis chute brutale juste après la rupture de la poche, présentation haute : hypoxie aiguë, procidence du cordon à rechercher.',pec:'0–3 min alerter, 3–6 min chercher la cause (toucher vaginal), 6–9 min pas de récupération : naissance la plus rapide possible.'},
+ syn:'Hypoxie aiguë : le pH chute d’environ 0,01 par minute. Les 3 accidents : HRP, procidence, rupture utérine.'},
+{seed:79,min:30,meta:'40+1 SA · primipare · 8 cm',ctx:'Péridurale. Syntocinon augmenté il y a 40 min pour stagnation de la dilatation.',
+ base:m=>147+m*0.25,v:m=>10,cu:{first:60,every:98,dur:75,amp:65},acc:[],dec:(j,r)=>({t:'va',depth:50+r()*12,dur:68+r()*10}),
+ ans:{rdb:'110–160',var:'Normale (6–25)',acc:'Absentes',dec:'Variables atypiques',cu:'Hypercinésie (> 5 CU/10 min, repos court)',cl:'Pathologique',hyp:'Hypoxie subaiguë',pec:P[2]},
+ exp:{rdb:'Entre les ralentissements, environ 150 bpm.',var:'Conservée entre les ralentissements, réduite dedans.',acc:'Aucune.',dec:'Longs (plus de 60 s), profonds, à chaque CU, remontée lente : variables atypiques.',cu:'Environ 6 CU par 10 min, repos de 20 à 30 s : hypercinésie de fréquence.',cl:'Variables de plus de 60 s répétés : pathologique.',hyp:'Le fœtus passe plus de temps dans les ralentissements qu’en dehors, sous hyperstimulation : hypoxie subaiguë.',pec:'Arrêt du Syntocinon, DLG, remplissage, tocolyse ; extraction si rien ne change en 10–15 min.'},
+ syn:'Subaiguë : le pH perd environ 0,01 toutes les 2 à 3 min, soit 0,10 en 20 min. La cause est presque toujours l’hyperstimulation.'},
+{seed:83,min:30,meta:'41+6 SA · primipare · 3 cm',ctx:'Dépassement de terme, baisse des mouvements actifs depuis 24 h, liquide méconial épais. Tracé d’admission.',
+ base:m=>155,v:m=>3.6,cu:{first:120,every:240,dur:70,amp:40},acc:[],dec:(j,r)=>({t:'late',depth:11+r()*5}),
+ ans:{rdb:'110–160',var:'Réduite (3–5)',acc:'Absentes',dec:'Tardifs',cu:'Normale (≤ 5 CU/10 min, repos > 90 s)',cl:'Pathologique',hyp:'Hypoxie chronique',pec:P[6]},
+ exp:{rdb:'Environ 155 bpm : limite haute de la normale à ce terme.',var:'Environ 3 à 4 bpm, sans cycling.',acc:'Aucune.',dec:'Petites baisses lentes (10 à 15 bpm), décalées après chaque CU : tardifs.',cu:'Environ 2,5 CU par 10 min.',cl:'Tardifs répétés : pathologique.',hyp:'Dès l’admission, contexte à risque, RDB haut, variabilité réduite sans cycling, pas d’accélérations, ralentissements peu profonds : hypoxie chronique.',pec:'Réserve fœtale faible : pas de stress en plus, équipe prévenue, naissance accélérée.'},
+ syn:'L’hypoxie chronique se voit dès l’admission. Le contexte (RCIU, terme dépassé, méconium, baisse des MAF) compte autant que le tracé.'},
+{seed:97,min:30,meta:'40 SA · primipare · 4 cm',ctx:'Rupture prématurée des membranes depuis 30 h. Température maternelle 38,9 °C, pouls maternel 115/min.',
+ base:m=>171,v:m=>10,cu:{first:110,every:200,dur:65,amp:45},acc:[7,22],dec:()=>null,
+ ans:{rdb:'160–180',var:'Normale (6–25)',acc:'Présentes',dec:'Aucun',cu:'Normale (≤ 5 CU/10 min, repos > 90 s)',cl:'Quasi-normal',hyp:'Stress non hypoxique (infection)',pec:P[7]},
+ exp:{rdb:'Environ 170 bpm : tachycardie. Le pouls maternel (115) est bien différent : c’est le rythme fœtal.',var:'Environ 10 bpm.',acc:'Deux accélérations.',dec:'Aucun.',cu:'Environ 3 CU par 10 min.',cl:'Tachycardie de 160 à 180 bpm isolée : quasi-normal.',hyp:'Tachycardie avec fièvre et RPM prolongée, sans ralentissement : stress infectieux, non hypoxique.',pec:'Prise en charge de l’infection selon le protocole, surveillance rapprochée. Tolérance fœtale réduite : seuil d’extraction plus bas.'},
+ syn:'Toute tachycardie fait d’abord chercher une fièvre maternelle. L’infection réduit la tolérance du fœtus à l’hypoxie.'},
+{seed:101,min:30,meta:'38+4 SA · primipare · 10 cm',ctx:'Transférée après un long travail sans surveillance continue. Liquide méconial.',
+ base:m=>156,v:m=>1.6,cu:{first:100,every:200,dur:65,amp:55},acc:[],dec:(j,r)=>({t:'late',depth:12+r()*4}),
+ ans:{rdb:'110–160',var:'Absente (< 3)',acc:'Absentes',dec:'Tardifs',cu:'Normale (≤ 5 CU/10 min, repos > 90 s)',cl:'Préterminal',hyp:'Hypoxie évolutive décompensée',pec:P[5]},
+ exp:{rdb:'Environ 155 bpm.',var:'Tracé plat, moins de 3 bpm : absente.',acc:'Aucune.',dec:'Petites baisses tardives après chaque CU.',cu:'Environ 3 CU par 10 min.',cl:'Absence de variabilité et de réactivité : préterminal.',hyp:'Stade ultime de la décompensation : plus d’oscillation.',pec:'Préterminal : naissance immédiate, avec pédiatre et anesthésiste.'},
+ syn:'Préterminal : il n’y a plus rien à corriger, seulement à faire naître vite.'}
+];
+
+// ---- signal ----
+const rng=seed=>{let s=seed*7919%2147483647||1;return()=>(s=s*16807%2147483647)/2147483647;};
+const bell=x=>Math.abs(x)>=1?0:0.5*(1+Math.cos(Math.PI*x));
+const ramp=x=>x<=0?0:x>=1?1:0.5-0.5*Math.cos(Math.PI*x);
+function gen(c){
+ const N=Math.round(c.min*60),r=rng(c.seed),g=()=>{let u=0;for(let i=0;i<6;i++)u+=r();return u-3;};
+ const cus=[];let t=c.cu.first;
+ while(t<N-30){cus.push({p:t,d:c.cu.dur*(0.9+0.2*r()),a:c.cu.amp*(0.85+0.3*r())});t+=c.cu.every*(0.93+0.14*r());}
+ const dec=new Float32Array(N),vf=new Float32Array(N).fill(1),toco=new Float32Array(N);
+ const add=(i,v)=>{if(i>=0&&i<N)dec[i]+=v;};
+ cus.forEach((u,j)=>{
+  const h=u.d/2;
+  for(let i=Math.floor(u.p-h);i<=u.p+h;i++)if(i>=0&&i<N)toco[i]+=u.a*bell((i-u.p)/h);
+  const s=c.dec(j,r,u);if(!s)return;
+  if(s.t==='early'){for(let i=Math.floor(u.p-h);i<=u.p+h;i++)add(i,s.depth*bell((i-u.p)/(h*0.92)));}
+  else if(s.t==='late'){const ce=u.p+28,hw=h+8;for(let i=Math.floor(ce-hw);i<=ce+hw;i++){add(i,s.depth*bell((i-ce)/hw));if(i>=0&&i<N)vf[i]=Math.min(vf[i],0.8);}}
+  else{
+   const at=s.t==='va',s0=Math.round(u.p-h+12+r()*10),fall=at?16:13,rise=at?32:12,plat=Math.max(4,s.dur-fall-rise),bump=0.1+0.2*r(),tilt=(r()-0.5)*0.2;
+   for(let i=0;i<fall+plat+rise;i++){const k=s0+i;let v;
+    if(i<fall)v=ramp(i/fall);else if(i<fall+plat){const x=(i-fall)/plat;v=1-bump*bell(2*x-1)*Math.abs(Math.sin(3*Math.PI*x))-tilt*(x-0.5);}else v=1-ramp((i-fall-plat)/rise);
+    add(k,s.depth*v);if(k>=0&&k<N&&at&&v>0.3)vf[k]=0.35;}
+   if(at){const e=s0+fall+plat+rise;for(let i=0;i<30;i++)add(e+i,-11*bell((i-15)/15));}
+   else{for(let i=-18;i<18;i++){add(s0-14+i,-9*bell(i/18));add(s0+fall+plat+rise+12+i,-9*bell(i/18));}}
+  }
+ });
+ if(c.prol){const p=c.prol;for(let i=p.start;i<N;i++){const v=ramp((i-p.start)/22);dec[i]+=(140-p.depth)*v;if(v>0.5)vf[i]=0.35;}}
+ const acc=new Float32Array(N);
+ c.acc.forEach(m=>{const ce=m*60,am=19+r()*7,hw=16+r()*6;for(let i=Math.floor(ce-hw);i<=ce+hw;i++)if(i>=0&&i<N)acc[i]+=am*bell((i-ce)/hw);});
+ const fhr=new Float32Array(N);let w=0,ph=r()*6.3,per=60+r()*40;
+ for(let i=0;i<N;i++){
+  w=0.8*w+g();const m=i/60,V=c.v(m);
+  const n=(w/4.1+0.15*Math.sin(2*Math.PI*i/per+ph))*V*vf[i];
+  fhr[i]=Math.max(55,Math.min(208,c.base(m)+acc[i]-dec[i]+n));
+  toco[i]=Math.max(0,Math.min(100,12+toco[i]+g()*0.7));
+ }
+ return{N,fhr,toco};
+}
+
+// ---- drawing ----
+const PPM=36,FT=12,FB=FT+160*1.5,TT=FB+28,TB=TT+90;
+const yF=v=>FT+(210-v)*1.5,yT=v=>TT+(100-v)*0.9;
+function draw(c){
+ const d=gen(c),W=Math.ceil(c.min*PPM)+40,X0=34,x=s=>X0+s/60*PPM;
+ let g='';
+ g+=`<rect x="${X0}" y="${yF(160)}" width="${W-X0}" height="${yF(110)-yF(160)}" fill="var(--band)"/>`;
+ for(let v=50;v<=210;v+=10)g+=`<line x1="${X0}" x2="${W}" y1="${yF(v)}" y2="${yF(v)}" stroke="${v%30===0?'var(--grid2)':'var(--grid)'}" stroke-width="${v%30===0?1:0.7}"/>`;
+ for(let v=0;v<=100;v+=10)g+=`<line x1="${X0}" x2="${W}" y1="${yT(v)}" y2="${yT(v)}" stroke="${v%50===0?'var(--grid2)':'var(--grid)'}" stroke-width="${v%50===0?1:0.7}"/>`;
+ for(let s=0;s<=c.min*60;s+=20){const m=s%60===0,big=s%600===0,X=x(s);
+  g+=`<line x1="${X}" x2="${X}" y1="${FT}" y2="${FB}" stroke="${m?'var(--grid2)':'var(--grid)'}" stroke-width="${big?1.8:m?1:0.6}"/><line x1="${X}" x2="${X}" y1="${TT}" y2="${TB}" stroke="${m?'var(--grid2)':'var(--grid)'}" stroke-width="${big?1.8:m?1:0.6}"/>`;
+  if(s%300===0&&s>0)g+=`<text x="${X}" y="${FB+18}" text-anchor="middle" font-size="12" fill="var(--soft)">${s/60} min</text>`;}
+ for(let s=0;s<c.min*60;s+=600)for(let v=60;v<=210;v+=30)g+=`<text x="${x(s)+3}" y="${yF(v)-3}" font-size="11" fill="var(--grid2)">${v}</text>`;
+ for(let v=60;v<=210;v+=30)g+=`<text x="${X0-5}" y="${yF(v)+4}" text-anchor="end" font-size="11" fill="var(--soft)">${v}</text>`;
+ for(let v=0;v<=100;v+=50)g+=`<text x="${X0-5}" y="${yT(v)+4}" text-anchor="end" font-size="11" fill="var(--soft)">${v}</text>`;
+ let pf='',pt='';
+ for(let i=0;i<d.N;i++){pf+=(i?'L':'M')+x(i).toFixed(1)+' '+yF(d.fhr[i]).toFixed(1);pt+=(i?'L':'M')+x(i).toFixed(1)+' '+yT(d.toco[i]).toFixed(1);}
+ g+=`<path d="${pf}" fill="none" stroke="var(--trace)" stroke-width="1.3" stroke-linejoin="round"/><path d="${pt}" fill="none" stroke="var(--toco)" stroke-width="1.3"/>`;
+ return`<svg width="${W}" height="${TB+10}" viewBox="0 0 ${W} ${TB+10}" role="img" aria-label="Tracé simulé du cas : rythme cardiaque fœtal et tocométrie sur ${c.min} minutes">${g}</svg>`;
+}
+
+// ---- state ----
+let S={cur:0,a:{},done:{},pts:{}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const cache={};
+
+function chips(){
+ $('chips').innerHTML=C.map((c,i)=>`<button type="button" class="chip${i===S.cur?' on':''}${S.done[i]?' done':''}" data-i="${i}" aria-label="Cas ${i+1}${S.done[i]?', corrigé':''}">${i+1}${S.done[i]?' · '+S.pts[i]+'/8':''}</button>`).join('');
+ const tot=Object.values(S.pts).reduce((a,b)=>a+b,0),n=Object.keys(S.pts).length;
+ $('sc').textContent=tot;$('scd').textContent='/ '+(n*8)+' point'+(n*8>1?'s':'')+' · '+n+' cas corrigé'+(n>1?'s':'');
+}
+
+function show(){
+ const i=S.cur,c=C[i],a=S.a[i]||{},done=!!S.done[i];
+ $('ttl').textContent='Cas '+(i+1);$('meta').textContent=c.meta;
+ if(!cache[i])cache[i]=draw(c);
+ $('strip').innerHTML=cache[i];$('strip').scrollLeft=0;
+ $('ctx').innerHTML='<b>Contexte</b>'+esc(c.ctx);
+ $('form').innerHTML=Q.map(q=>{
+  const st=done?(a[q.k]===c.ans[q.k]?' ok':' ko'):'';
+  const opts=q.o.map((o,j)=>`<label class="opt${done&&o===c.ans[q.k]?' right':''}"><input type="radio" id="${q.k}-${j}" name="${q.k}" value="${j}"${a[q.k]===o?' checked':''}${done?' disabled':''}><span>${esc(o)}</span></label>`).join('');
+  const fb=done?`<p class="fb"><b>${a[q.k]===c.ans[q.k]?'Juste.':'Réponse : '+esc(c.ans[q.k])+'.'}</b> ${esc(c.exp[q.k])}</p>`:'';
+  return`<fieldset class="q${q.wide?' wide':''}${st}" style="margin:0"><legend class="sr" style="position:absolute;left:-9999px">${esc(q.t)}</legend><h3>${esc(q.t)}</h3><p class="h">${esc(q.h)}</p><div class="opts">${opts}</div>${fb}</fieldset>`;
+ }).join('');
+ $('syn').innerHTML=done?`<div class="syn"><h3>${S.pts[i]} / 8 sur ce cas</h3><p style="margin:0">${esc(c.syn)}</p></div>`:'';
+ $('go').disabled=done;$('go').style.opacity=done?.4:1;
+ $('redo').style.display=done?'':'none';
+ $('msg').textContent='';
+ chips();
+}
+
+$('form').addEventListener('change',e=>{
+ const q=Q.find(q=>q.k===e.target.name);if(!q)return;
+ S.a[S.cur]=S.a[S.cur]||{};S.a[S.cur][q.k]=q.o[+e.target.value];
+});
+$('go').addEventListener('click',()=>{
+ const a=S.a[S.cur]||{},miss=Q.filter(q=>!a[q.k]);
+ if(miss.length){$('msg').textContent='Il manque : '+miss.map(q=>q.t.toLowerCase()).join(', ')+'.';return;}
+ const c=C[S.cur];S.pts[S.cur]=Q.filter(q=>a[q.k]===c.ans[q.k]).length;S.done[S.cur]=true;show();
+ $('form').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+});
+$('next').addEventListener('click',()=>{S.cur=(S.cur+1)%C.length;show();window.scrollTo({top:0});});
+$('redo').addEventListener('click',()=>{delete S.done[S.cur];delete S.pts[S.cur];delete S.a[S.cur];show();});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;S.cur=+b.dataset.i;show();});
+
+function start(data){
+ if(data&&data.a)S=Object.assign(S,data);
+ else{try{const k=localStorage.getItem('rcf-jeu');if(k)S=Object.assign(S,JSON.parse(k));}catch(e){}}
+ show();
+}
+setInterval(()=>{try{localStorage.setItem('rcf-jeu',JSON.stringify(S));}catch(e){}},3000);
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

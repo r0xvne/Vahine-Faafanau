@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="jeux.js"></script>
+<script src="sync.js" data-jeu="legislation"></script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Législation et prescription SF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinique et bienveillant, comme une fiche de révision soignée de maïeutique
+   IDEA: le Code de la santé publique feuilleté comme un carnet : pyramide des normes puis fiches
+   PICTURE: la pyramide des textes (loi > décrets > déontologie > Sécu) en tête, puis cartes et quiz qui travaillent
+   COLOUR and TYPE: prune #6b2a5e dominante, lilas pâle en support, corail #d9466a en accent ; Newsreader + Inter
+   LAYOUT: une colonne de lecture, onglets Cours / Flashcards / Quiz, sommaire défilant */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#151018);--ink:light-dark(#1d1621,#f1e9f1);--mute:light-dark(#5d5262,#b9adbb);
+--plum:light-dark(#6b2a5e,#d79bc9);--plumbg:light-dark(#6b2a5e,#3b1734);--onplum:#fff;
+--lil:light-dark(#f4edf4,#231a26);--line:light-dark(#e3d6e2,#3a2e3d);--acc:light-dark(#c9365c,#ff7f9b);
+--ok:light-dark(#1f6f54,#6fd3ad);--ko:light-dark(#b3263f,#ff8a9e);--card:light-dark(#fff,#1d1620)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Newsreader,Georgia,serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0 0 .5em}
+h1{font-size:clamp(32px,6vw,48px)}h2{font-size:clamp(26px,4vw,34px);margin-top:1.6em}h3{font-size:20px;margin-top:1.3em}
+p,li{max-width:68ch}a{color:var(--plum)}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:860px;margin:0 auto}
+header.band{background:var(--plumbg);color:var(--onplum);padding-bottom:28px}
+header p{color:#f3dcee;margin:0 0 18px}
+.pyr{display:grid;gap:6px;margin-top:10px}
+.pyr div{margin:0 auto;padding:10px 14px;border-radius:6px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);text-align:center;font-size:14px;line-height:1.35}
+.pyr b{display:block;font-family:Newsreader,serif;font-size:18px}
+.pyr div:nth-child(1){width:52%;background:#fff;color:#4a1a40}.pyr div:nth-child(2){width:68%}.pyr div:nth-child(3){width:84%}.pyr div:nth-child(4){width:100%}
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:6px;padding:8px max(5vw,16px)}
+.tabs button{flex:1;max-width:220px;min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;font:600 15px Inter,sans-serif;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--plum);color:var(--bg);border-color:var(--plum)}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;margin-bottom:6px}
+.toc a{flex:none;font-size:14px;padding:6px 12px;border-radius:999px;background:var(--lil);text-decoration:none;color:var(--ink)}
+.key{background:var(--lil);border-left:4px solid var(--plum);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+.key p{margin:0}.new{display:inline-block;font-size:13px;font-weight:600;color:var(--acc);margin-right:6px}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;background:var(--lil)}
+.ref{font-size:13px;color:var(--mute)}
+details{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:10px 0;background:var(--card)}
+summary{cursor:pointer;font-weight:600}
+[hidden]{display:none!important}
+/* flashcards */
+.fc-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+select,.btn{min-height:44px;font:500 16px Inter,sans-serif;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px}
+.btn{cursor:pointer}.btn.pri{background:var(--plum);color:var(--bg);border-color:var(--plum)}
+.card{perspective:1200px;height:clamp(260px,46vh,340px);cursor:pointer;margin:0 0 14px}
+.inner{position:relative;width:100%;height:100%;transition:transform .45s;transform-style:preserve-3d}
+.card.flip .inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;border-radius:16px;padding:22px;display:flex;flex-direction:column;justify-content:center;overflow:auto;border:1px solid var(--line)}
+.front{background:var(--card)}.back{background:var(--plumbg);color:#fff;transform:rotateY(180deg)}
+.face .t{font-size:13px;color:var(--mute);margin-bottom:8px}.back .t{color:#f3dcee}
+.face .q{font-family:Newsreader,serif;font-size:clamp(21px,3.6vw,26px);line-height:1.25}
+.face .a{font-size:16px;line-height:1.5}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row .btn{flex:1}
+.meter{height:8px;background:var(--lil);border-radius:9px;overflow:hidden;margin:6px 0 4px}.meter i{display:block;height:100%;background:var(--plum);transition:width .3s}
+/* quiz */
+.qz h3{margin-top:0;font-size:22px}
+.opt{display:block;width:100%;text-align:left;min-height:48px;margin:8px 0;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:16px/1.4 Inter,sans-serif;cursor:pointer}
+.opt.good{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--card))}
+.opt.bad{border-color:var(--ko);background:color-mix(in srgb,var(--ko) 14%,var(--card))}
+.expl{margin-top:10px;padding:12px 14px;border-radius:10px;background:var(--lil)}
+.score{font-family:Newsreader,serif;font-size:clamp(40px,9vw,64px);color:var(--plum);line-height:1}
+@media(prefers-reduced-motion:reduce){.inner,.meter i{transition:none}}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:120px}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;font-weight:600;color:var(--mute);font-size:13px}.stack td:empty{display:none}.pyr div{width:100%!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Législation et prescription de la sage-femme</h1>
+<p>Profession médicale à compétences définies : la loi fixe le champ, des listes fixent la prescription, la déontologie fixe la conduite. Textes en vigueur au 23 novembre 2026 (droit national, CSP).</p>
+<div class="pyr" aria-label="Hiérarchie des textes">
+<div><b>Loi</b>CSP L.4151-1 à L.4151-4 : compétences et principe de prescription</div>
+<div><b>Décrets et arrêtés</b>Listes : médicaments et DM (D.4151-31 s.), IST, vaccins</div>
+<div><b>Code de déontologie</b>R.4127-301 s., refondu au 31 déc. 2025</div>
+<div><b>Code de la Sécurité sociale</b>Arrêts de travail, sage-femme référente, remboursement</div>
+</div>
+</div></header>
+
+<nav class="tabs" role="tablist">
+<button role="tab" id="t-cours" aria-selected="true" data-v="cours">Cours</button>
+<button role="tab" id="t-flashcards" aria-selected="false" data-v="flashcards">Flashcards</button>
+<button role="tab" id="t-quiz" aria-selected="false" data-v="quiz">Quiz</button>
+</nav>
+
+<main>
+<section id="v-cours" class="band"><div class="wrap">
+<div class="toc scroll">
+<a href="#s1">Cadre</a><a href="#s2">Compétences</a><a href="#s3">Médicaments</a><a href="#s4">DM et examens</a><a href="#s5">Vaccins</a><a href="#s6">IST</a><a href="#s7">IVG</a><a href="#s8">Arrêts de travail</a><a href="#s9">Ordonnance</a><a href="#s10">À retenir</a>
+</div>
+
+<h2 id="s1" style="margin-top:.4em">1. Le cadre juridique</h2>
+<p>La sage-femme exerce une <strong>profession médicale</strong> (CSP, 4e partie, livre Ier, titre V) au même titre que le médecin et le chirurgien-dentiste, mais <strong>à compétences définies</strong> : elle n'est compétente que dans le champ que la loi lui attribue.</p>
+<ul>
+<li><strong>Inscription au tableau de l'Ordre</strong> obligatoire pour exercer (conseil départemental du lieu d'exercice).</li>
+<li>Les <strong>compétences relèvent de la loi</strong> : un décret ne peut pas les créer. C'est pour cela que l'ancien art. R.4127-324 (traitement « sous la direction d'un médecin » de toute affection gynécologique) a été supprimé : il n'avait pas de base légale.</li>
+<li>Le <strong>code de déontologie</strong> a été refondu par le <strong>décret n° 2025-1426 du 30 décembre 2025</strong> (en vigueur le 31 déc. 2025) : il ne liste plus les actes, renforce les droits des patientes (information, consentement, violences, lutte contre le charlatanisme) et simplifie l'exercice libéral.</li>
+<li>Principe déontologique : la sage-femme est <strong>libre de ses prescriptions</strong> dans les limites de la loi, et doit appliquer la plus stricte économie compatible avec la qualité des soins.</li>
+</ul>
+<div class="key"><p><strong>Fil rouge de tout le cours :</strong> la sage-femme est compétente pour la <strong>physiologie</strong> (grossesse, accouchement, post-partum, gynécologie de prévention). Dès qu'une <strong>pathologie</strong> est avérée, elle oriente vers un médecin, sauf urgence où elle porte assistance.</p></div>
+<p class="ref">Outre-mer : la Nouvelle-Calédonie a ses propres textes (ex. art. Lp. 4151-1) et la santé est une compétence de la Polynésie française. Ce cours suit le droit national : vérifie ce qu'attend ton enseignement.</p>
+
+<h2 id="s2">2. Le champ de compétences (L.4151-1 et suivants)</h2>
+<table class="stack"><thead><tr><th>Domaine</th><th>Ce que la sage-femme fait</th><th>Limite</th></tr></thead><tbody>
+<tr><td>Grossesse</td><td>Diagnostic, surveillance, préparation à la naissance et à la parentalité</td><td>Grossesse pathologique : soins sur prescription médicale</td></tr>
+<tr><td>Accouchement</td><td>Accouchement eutocique, soins à la mère et au nouveau-né</td><td>Dystocie ou pathologie : faire appel à un médecin</td></tr>
+<tr><td>Post-partum</td><td>Soins postnataux mère et enfant, examen postnatal, rééducation périnéale du post-partum</td><td>Situation pathologique constatée : adresser à un médecin</td></tr>
+<tr><td>Gynécologie</td><td>Consultations de contraception, suivi gynécologique de prévention, à tout âge</td><td>Pathologie : orientation médicale</td></tr>
+<tr><td>Orthogénie</td><td>IVG médicamenteuse ; IVG instrumentale en établissement</td><td>Conditions de convention, de délai et de formation</td></tr>
+<tr><td>Santé publique</td><td>Vaccination, dépistage et traitement de certaines IST (patiente et partenaires)</td><td>Listes réglementaires</td></tr>
+<tr><td>AMP</td><td>Concourt aux activités cliniques d'assistance médicale à la procréation</td><td>Au sein de l'équipe des centres autorisés</td></tr>
+</tbody></table>
+<h3>Ce qui a changé au 31 décembre 2025</h3>
+<p><span class="new">Nouveau</span>Avec la suppression de l'ancien R.4127-324 :</p>
+<ul>
+<li>plus de <strong>rééducation pelvi-périnéale sur prescription médicale</strong> pour une pathologie (après cancer du col, chirurgie de prolapsus, atteinte des nerfs pelviens…) ;</li>
+<li>la rééducation reste possible <strong>après un accouchement</strong>, et chez une femme n'ayant jamais accouché <strong>sans pathologie avérée</strong>, en première intention et dans un cadre préventif (ex. prolapsus modéré, avec ou sans pessaire) ;</li>
+<li>plus de <strong>soins infirmiers en chirurgie gynécologique</strong>, même sur prescription. Aux urgences gynécologiques hors grossesse : anamnèse, examens et gestes de stabilisation pour orienter ; assistance en cas de danger vital.</li>
+</ul>
+
+<h2 id="s3">3. Prescrire des médicaments (L.4151-4)</h2>
+<p>La sage-femme prescrit les médicaments d'une <strong>classe thérapeutique figurant sur une liste</strong> fixée réglementairement. Liste actuelle : <strong>décret n° 2022-325 du 5 mars 2022</strong> (annexe 41-4, art. D.4151-31 à D.4151-34), qui a remplacé l'arrêté du 12 octobre 2011 et ajouté les partenaires ; complété par le <strong>décret n° 2023-878 du 14 septembre 2023</strong> (nirsévimab, immunoglobulines anti-HBs).</p>
+<table class="stack"><thead><tr><th>Tableau</th><th>Pour qui</th><th>Type de prescription</th></tr></thead><tbody>
+<tr><td>I</td><td>Femmes</td><td>Primo-prescription, renouvellement d'une prescription médicale, urgence en attendant le médecin</td></tr>
+<tr><td>II</td><td>Nouveau-nés</td><td>Primo-prescription et urgence</td></tr>
+<tr><td>III</td><td>Partenaires</td><td>Traitements de certaines IST, en primo-prescription</td></tr>
+<tr><td>V</td><td>Entourage de la femme enceinte ou de l'enfant</td><td>Substituts nicotiniques uniquement</td></tr>
+<tr><td>VI</td><td>Dispositifs médicaux</td><td>Voir partie 4</td></tr>
+</tbody></table>
+<h3>Les classes à connaître chez la femme</h3>
+<ul>
+<li><strong>Antibiotiques oraux</strong> : limités à la bactériurie asymptomatique de la femme enceinte et à la cystite simple sans facteur de risque (plus les IST, partie 6).</li>
+<li><strong>Anti-infectieux</strong> locaux ou oraux pour vaginoses et vaginites ; antiviraux de l'herpès génital ; antifongiques locaux.</li>
+<li><strong>Antalgiques</strong> : paracétamol, tramadol, néfopam, paracétamol-codéine, paracétamol-tramadol ; nalbuphine (20 mg maximum sans avis médical) ; paracétamol-opium uniquement dans l'IVG.</li>
+<li><strong>AINS</strong> : seulement en post-partum, dans l'IVG et pour les dysménorrhées primaires.</li>
+<li>Contraceptifs, antiacides et antisécrétoires, anesthésiques locaux (lidocaïne, lidocaïne-prilocaïne), laxatifs, vitamines et sels minéraux, acide folique, ocytociques, oxygène, immunoglobulines anti-D, inhibiteurs de la lactation, substituts nicotiniques, homéopathie.</li>
+<li><strong>Nifédipine</strong> : en renouvellement d'une prescription médicale, selon protocole.</li>
+<li><strong>Urgence</strong> : éphédrine injectable (une ampoule de 30 mg), adrénaline sous-cutanée (anaphylaxie), dérivés nitrés selon protocole.</li>
+<li><strong>Stupéfiant</strong> : chlorhydrate de morphine en ampoules de 10 mg, <strong>2 ampoules maximum par patiente</strong>.</li>
+</ul>
+<h3>Chez le nouveau-né</h3>
+<p>Antiseptiques, anesthésiques locaux, paracétamol, antifongiques, collyres sans corticoïdes ni vasoconstricteurs, oxygène, vitamines (vitamine K1 injectable), <strong>nirsévimab</strong>, immunoglobulines anti-HBs avec le vaccin si la mère est porteuse de l'Ag HBs. En urgence : <strong>adrénaline et naloxone</strong>.</p>
+<h3>Les quatre réflexes avant de prescrire</h3>
+<ol>
+<li>La classe est-elle <strong>sur la liste</strong>, pour <strong>ce patient</strong> (femme, nouveau-né, partenaire, entourage) ?</li>
+<li>La prescription est-elle <strong>conforme au RCP</strong> du médicament ?</li>
+<li>La <strong>voie d'administration</strong> est-elle celle de la liste ? Pas d'oral si la classe n'est prévue qu'en local.</li>
+<li>Le patient a-t-il été <strong>examiné</strong>, et l'ordonnance comporte-t-elle les mentions obligatoires (partie 9) ?</li>
+</ol>
+<p class="ref">La suppression de cette liste est réclamée par la profession (ANESF, Ordre, propositions de loi) mais, à ce jour, le système de liste reste en vigueur.</p>
+
+<h2 id="s4">4. Dispositifs médicaux et examens</h2>
+<p><strong>DM (tableau VI)</strong> : ceinture de grossesse, orthèse élastique de contention, sonde ou électrode périnéale, électrostimulateur pour rééducation périnéale, tire-lait, diaphragme, cape cervicale, DIU, préservatifs, compresses, bandes et sparadrap, matériel d'autosurveillance glycémique, pessaires. Remboursés s'ils figurent sur la LPPR.</p>
+<div class="key"><p>Prescrire un lecteur de glycémie <strong>n'élargit pas</strong> la compétence au diabète gestationnel, qui est une pathologie.</p></div>
+<p><strong>Examens</strong> (biologie, imagerie) : <strong>pas de liste exhaustive</strong>. La sage-femme prescrit ceux nécessaires à la prévention et au dépistage chez la femme et le nouveau-né <strong>sans pathologie</strong>. Dès qu'une pathologie est avérée, elle oriente.</p>
+
+<h2 id="s5">5. Vaccination (L.4151-2, D.4151-25, arrêté du 8 août 2023)</h2>
+<ul>
+<li>Prescription et administration de <strong>tous les vaccins du calendrier vaccinal</strong> à <strong>toute personne</strong> pour qui ils sont recommandés (plus seulement la femme, le nouveau-né et l'entourage).</li>
+<li>Exception : <strong>pas de vaccin vivant atténué chez une personne immunodéprimée</strong>.</li>
+<li><strong>Grippe saisonnière</strong> : toute la population, ciblée ou non.</li>
+<li>Traçabilité : carnet de santé, carnet de vaccination ou DMP, sinon attestation remise. Sans DMP, information du médecin traitant avec l'accord de la personne. Déclaration des effets indésirables suspectés (pharmacovigilance).</li>
+</ul>
+
+<h2 id="s6">6. Infections sexuellement transmissibles</h2>
+<p>Compétence issue de la <strong>loi du 26 avril 2021</strong> et du <strong>décret n° 2022-326 du 5 mars 2022</strong>, étendue aux <strong>partenaires</strong>. Quatre catégories d'actes (D.4151-26 à D.4151-29, annexe 41-3) :</p>
+<ol>
+<li>dépistage, puis orientation sans délai vers un médecin ou un service spécialisé ;</li>
+<li>dépistage <strong>et</strong> traitement de première intention ;</li>
+<li>traitement de première intention uniquement ;</li>
+<li>dépistage avec orientation immédiate.</li>
+</ol>
+<p>Pour les partenaires : antibiotiques contre les infections asymptomatiques à <em>Chlamydia trachomatis</em> et <em>Neisseria gonorrhoeae</em>, anti-infectieux oraux contre <em>Trichomonas vaginalis</em> chez les partenaires de patientes infectées.</p>
+
+<h2 id="s7">7. Interruption volontaire de grossesse</h2>
+<table class="stack"><thead><tr><th></th><th>IVG médicamenteuse</th><th>IVG instrumentale</th></tr></thead><tbody>
+<tr><td>Lieu</td><td>Établissement, cabinet libéral, centre de santé ou de santé sexuelle ; téléconsultation possible</td><td>Établissement de santé uniquement</td></tr>
+<tr><td>Délai</td><td>Hors établissement : fin de la 7e semaine de grossesse (9 SA)</td><td>Fin de la 14e semaine de grossesse (16 SA)</td></tr>
+<tr><td>Condition</td><td>Convention avec un établissement de santé</td><td>Formation théorique et pratique + formation aux complications ; attestation du directeur</td></tr>
+<tr><td>Texte</td><td>Décret du 19 février 2022 (9 SA, téléconsultation)</td><td>Décret n° 2024-367 du 23 avril 2024, qui a remplacé le décret 2023-1194 jugé trop restrictif</td></tr>
+</tbody></table>
+<ul>
+<li>IVG médicamenteuse : information sur les méthodes, consentement écrit ; la première prise n'a plus à se faire devant la sage-femme ; la patiente doit pouvoir rejoindre l'établissement en une heure environ et disposer d'un antalgique. Approvisionnement par commande à usage professionnel en officine ; en téléconsultation, délivrance en pharmacie choisie par la femme.</li>
+<li><strong>Clause de conscience</strong> (L.2212-8) : une sage-femme n'est jamais tenue de pratiquer une IVG, mais doit informer <strong>sans délai</strong> la femme de son refus et lui communiquer <strong>immédiatement</strong> le nom de praticiens ou de sages-femmes qui la réaliseront.</li>
+</ul>
+
+<h2 id="s8">8. Arrêts de travail et parcours</h2>
+<ul>
+<li>La sage-femme prescrit un arrêt de travail pour une <strong>grossesse non pathologique</strong> ou dans le cadre d'une <strong>IVG</strong> (L.321-1 CSS).</li>
+<li>Elle peut <strong>prolonger</strong> un arrêt s'il n'a pas été prescrit pour une pathologie (L.162-4-4 CSS).</li>
+<li>Le <strong>congé pathologique</strong> prénatal relève du médecin (L.1225-21 du code du travail).</li>
+</ul>
+<div class="key"><p><span class="new">Depuis le 1er sept. 2026</span>LFSS 2026 et <strong>décret n° 2026-498</strong> : durée plafonnée à <strong>31 jours</strong> pour un arrêt initial et <strong>62 jours</strong> par prolongation (dépassement possible s'il est justifié), <strong>motif médical obligatoire</strong> y compris pour les sages-femmes. <strong>Décret n° 2026-499</strong> : suppression de l'ancienne limite de 4 jours renouvelable une fois pour l'arrêt lié à une IVG médicamenteuse (D.323-5 CSS).</p></div>
+<ul>
+<li>En <strong>téléconsultation</strong>, l'arrêt est en principe limité à 3 jours, sauf pour la <strong>sage-femme référente</strong>.</li>
+<li><strong>Sage-femme référente</strong> (L.162-8-2 CSS, loi du 26 avril 2021, décret n° 2023-1035 du 9 novembre 2023) : la patiente la déclare à l'Assurance maladie ; elle coordonne le suivi pendant et après la grossesse, en lien avec le médecin traitant.</li>
+<li>Elle peut <strong>adresser</strong> à un médecin généraliste ou spécialiste dans le respect du parcours de soins (L.162-5-3 CSS) et orienter vers un <strong>psychologue</strong> pris en charge (L.162-58 CSS), y compris le partenaire après une fausse couche.</li>
+</ul>
+
+<h2 id="s9">9. Rédiger l'ordonnance (R.5132-3)</h2>
+<ul>
+<li><strong>Prescripteur</strong> : nom, qualité (sage-femme), identifiant RPPS, adresse, signature ; date.</li>
+<li><strong>Patient</strong> : nom, prénom, sexe, âge ; poids si nécessaire (nouveau-né).</li>
+<li><strong>Médicament</strong> : dénomination, dosage, forme, posologie, durée du traitement ou nombre d'unités, renouvellement éventuel.</li>
+<li><strong>Stupéfiant</strong> (morphine) : ordonnance sécurisée, quantités et doses en toutes lettres.</li>
+</ul>
+
+<h2 id="s10">10. Les chiffres et dates à retenir</h2>
+<table class="stack"><thead><tr><th>Repère</th><th>À retenir</th></tr></thead><tbody>
+<tr><td>L.4151-1</td><td>Champ de compétences</td></tr>
+<tr><td>L.4151-4</td><td>Prescription sur liste de classes thérapeutiques</td></tr>
+<tr><td>5 mars 2022</td><td>Décrets 2022-325 (liste médicaments et DM) et 2022-326 (IST)</td></tr>
+<tr><td>8 août 2023</td><td>Arrêté vaccins : tout le calendrier vaccinal, toute personne</td></tr>
+<tr><td>14 sept. 2023</td><td>Décret 2023-878 : nirsévimab, Ig anti-HBs</td></tr>
+<tr><td>23 avril 2024</td><td>Décret 2024-367 : IVG instrumentale en établissement</td></tr>
+<tr><td>31 déc. 2025</td><td>Nouveau code de déontologie (décret 2025-1426)</td></tr>
+<tr><td>1er sept. 2026</td><td>Arrêts : 31 j initial / 62 j prolongation, motif obligatoire</td></tr>
+<tr><td>9 SA</td><td>IVG médicamenteuse hors établissement</td></tr>
+<tr><td>16 SA</td><td>IVG instrumentale</td></tr>
+<tr><td>2 ampoules</td><td>Morphine 10 mg, maximum par patiente</td></tr>
+<tr><td>20 mg</td><td>Nalbuphine maximum sans avis médical</td></tr>
+</tbody></table>
+
+<details><summary>Sources</summary>
+<ul class="ref">
+<li><a href="https://www.ordre-sages-femmes.fr/exercice/vos-competences/le-droit-de-prescription/">Ordre des sages-femmes : le droit de prescription</a></li>
+<li><a href="https://www.vidal.fr/infos-pratiques/sages-femmes-produits-pouvant-etre-prescrits-par-les-sages-femmes-id9394.html">VIDAL : produits prescriptibles par les sages-femmes</a></li>
+<li><a href="https://www.ordre-sages-femmes.fr/2026/precision-n2-du-conseil-national-sur-les-incidences-de-la-suppression-de-larticle-r4127-324-du-code-de-deontologie/">Ordre : suppression de l'article R.4127-324</a></li>
+<li><a href="https://www.caducee.net/actualite-medicale/16951/arrets-de-travail-motif-medical-obligatoire-et-plafonds-de-31-et-62-jours.html">Caducée : arrêts de travail au 1er septembre 2026</a></li>
+<li><a href="https://www.senat.fr/questions/base/2024/qSEQ241000256.html">Sénat : IVG instrumentale, décret 2024-367</a></li>
+<li><a href="https://www.vidal.fr/actualites/28797-ivg-medicamenteuse-en-ville-allongement-de-la-periode-autorisee-et-modification-des-regles-de-delivrance.html">VIDAL : IVG médicamenteuse en ville</a></li>
+<li><a href="https://affairesjuridiques.aphp.fr/textes/decret-n-2025-1426-du-30-decembre-2025-portant-modification-du-code-de-deontologie-des-sages-femmes/">AP-HP : décret 2025-1426 (déontologie)</a></li>
+</ul></details>
+</div></section>
+
+<section id="v-flashcards" class="band" hidden><div class="wrap">
+<h2 style="margin-top:0">Flashcards</h2>
+<div class="fc-bar">
+<select id="fc-theme" aria-label="Thème"></select>
+<button class="btn" id="fc-mix">Mélanger</button>
+<button class="btn" id="fc-review">Revoir mes « à revoir »</button>
+</div>
+<div class="meter"><i id="fc-m" style="width:0"></i></div>
+<p class="ref" id="fc-count"></p>
+<div class="card" id="fc-card" tabindex="0" role="button" aria-label="Retourner la carte">
+<div class="inner">
+<div class="face front"><div class="t" id="fc-t1"></div><div class="q" id="fc-q"></div><div class="ref" style="margin-top:14px">Toucher pour voir la réponse</div></div>
+<div class="face back"><div class="t" id="fc-t2"></div><div class="a" id="fc-a"></div></div>
+</div></div>
+<div class="row">
+<button class="btn" id="fc-prev">Précédente</button>
+<button class="btn" id="fc-no">À revoir</button>
+<button class="btn pri" id="fc-yes">Je sais</button>
+</div>
+</div></section>
+
+<section id="v-quiz" class="band" hidden><div class="wrap qz">
+<h2 style="margin-top:0">Quiz</h2>
+<p class="ref" id="qz-n"></p>
+<div class="meter"><i id="qz-m" style="width:0"></i></div>
+<div id="qz-box"></div>
+</div></section>
+</main>
+
+<script>
+{
+const FC=[
+["Cadre","Quel article du CSP définit le champ de compétences de la sage-femme ?","L.4151-1 du code de la santé publique."],
+["Cadre","Pourquoi l'ancien article R.4127-324 a-t-il été supprimé ?","Il permettait de traiter, sous la direction d'un médecin, toute affection gynécologique, sans base légale : les compétences d'une profession médicale relèvent de la loi. Suppression par le décret 2025-1426, en vigueur le 31 décembre 2025."],
+["Cadre","Quelles conséquences concrètes de cette suppression ?","Plus de rééducation pelvi-périnéale sur prescription médicale pour une pathologie, plus de soins infirmiers en chirurgie gynécologique. La rééducation du post-partum et la rééducation préventive de première intention sans pathologie restent possibles."],
+["Prescription","Quel article fonde le droit de prescription des médicaments ?","L.4151-4 : les médicaments d'une classe thérapeutique figurant sur une liste fixée réglementairement."],
+["Prescription","Quel texte fixe la liste actuelle des médicaments et dispositifs médicaux ?","Le décret n° 2022-325 du 5 mars 2022 (annexe 41-4, art. D.4151-31 à D.4151-34), complété par le décret n° 2023-878 du 14 septembre 2023."],
+["Prescription","Que contient le tableau III de la liste ?","Les traitements de certaines IST pour les partenaires, en primo-prescription."],
+["Prescription","À qui la sage-femme peut-elle prescrire des substituts nicotiniques ?","À la femme et à l'entourage de la femme enceinte ou de l'enfant : personnes vivant au domicile, le fréquentant régulièrement ou assurant la garde."],
+["Prescription","Quel stupéfiant la sage-femme peut-elle prescrire, et dans quelle limite ?","Le chlorhydrate de morphine en ampoules de 10 mg, 2 ampoules maximum par patiente."],
+["Prescription","Dans quelles situations peut-elle prescrire des antibiotiques oraux à une femme ?","Bactériurie asymptomatique de la femme enceinte et cystite simple sans facteur de risque (et traitements d'IST prévus par les textes)."],
+["Prescription","Dans quels contextes les AINS sont-ils autorisés ?","Post-partum, IVG et dysménorrhées primaires."],
+["Prescription","Peut-elle prescrire par voie orale un médicament dont la classe n'est listée qu'en application locale ?","Non : la voie d'administration de la liste s'impose."],
+["Prescription","Quels médicaments d'urgence chez le nouveau-né ?","Adrénaline et naloxone."],
+["Prescription","Qu'a ajouté le décret 2023-878 pour le nouveau-né ?","Le nirsévimab et les immunoglobulines anti-HBs (avec le vaccin) pour le nouveau-né de mère porteuse de l'antigène HBs."],
+["DM et examens","Existe-t-il une liste des examens que la sage-femme peut prescrire ?","Non. Elle prescrit ceux nécessaires à la prévention et au dépistage chez la femme et le nouveau-né sans pathologie."],
+["DM et examens","Prescrire un lecteur de glycémie l'autorise-t-elle à suivre un diabète gestationnel ?","Non : c'est une pathologie, la compétence n'est pas élargie."],
+["Vaccins","Quels vaccins, pour qui (arrêté du 8 août 2023) ?","Tous les vaccins du calendrier vaccinal à toute personne pour qui ils sont recommandés, sauf vaccins vivants atténués chez l'immunodéprimé ; grippe pour toute la population."],
+["Vaccins","Comment tracer une vaccination ?","Carnet de santé, carnet de vaccination ou DMP, sinon attestation ; sans DMP, information du médecin traitant avec l'accord de la personne."],
+["IST","Quelles sont les 4 catégories d'actes pour les IST ?","1. Dépistage puis orientation sans délai ; 2. dépistage et traitement de 1re intention ; 3. traitement de 1re intention seul ; 4. dépistage avec orientation immédiate."],
+["IVG","Délai de l'IVG médicamenteuse hors établissement ?","Fin de la 7e semaine de grossesse, soit 9 SA."],
+["IVG","Condition pour pratiquer l'IVG médicamenteuse en ville ?","Une convention avec un établissement de santé."],
+["IVG","IVG instrumentale : où, jusqu'à quand, quel texte ?","En établissement de santé, jusqu'à 14 semaines de grossesse (16 SA), décret n° 2024-367 du 23 avril 2024 (formation théorique et pratique + complications)."],
+["IVG","Que prévoit la clause de conscience (L.2212-8) ?","Jamais tenue de pratiquer une IVG, mais obligation d'informer sans délai de son refus et de communiquer immédiatement le nom de professionnels qui la réaliseront."],
+["Arrêts","Dans quels cas la sage-femme prescrit-elle un arrêt de travail ?","Grossesse non pathologique et IVG. Elle peut prolonger un arrêt non pathologique ; le congé pathologique relève du médecin."],
+["Arrêts","Quels plafonds depuis le 1er septembre 2026 ?","31 jours pour un arrêt initial, 62 jours par prolongation, sauf justification ; motif médical obligatoire (décret 2026-498)."],
+["Arrêts","Quelle limite a supprimé le décret 2026-499 ?","La limite de 4 jours renouvelable une fois pour l'arrêt lié à une IVG médicamenteuse (D.323-5 CSS)."],
+["Arrêts","Qu'est-ce que la sage-femme référente ?","Sage-femme déclarée par la patiente à l'Assurance maladie (L.162-8-2 CSS, décret 2023-1035) pour coordonner le suivi pendant et après la grossesse, avec le médecin traitant."],
+["Ordonnance","Mentions obligatoires d'une ordonnance (R.5132-3) ?","Prescripteur (nom, qualité, RPPS, adresse, signature), date ; patient (nom, prénom, sexe, âge, poids si besoin) ; médicament, posologie, durée ou nombre d'unités, renouvellement."]
+];
+const QZ=[
+["La sage-femme exerce une profession…",["paramédicale","médicale à compétences définies","médicale à compétences illimitées","d'auxiliaire médical"],1,"Profession médicale, mais dans un champ fixé par la loi (L.4151-1)."],
+["Sur quoi repose le droit de prescription des médicaments ?",["Une liste de classes thérapeutiques (L.4151-4)","Le seul jugement clinique","Une délégation du médecin","Un protocole de coopération"],0,"L.4151-4 : classes thérapeutiques figurant sur une liste, fixée aujourd'hui par le décret 2022-325."],
+["Un AINS peut être prescrit par la sage-femme…",["pour une lombalgie","en post-partum, dans l'IVG et pour une dysménorrhée primaire","pendant toute la grossesse","pour une migraine"],1,"Les AINS sont limités à ces trois situations."],
+["Morphine : quelle limite ?",["1 ampoule de 10 mg","2 ampoules de 10 mg par patiente","5 ampoules","Interdite"],1,"Chlorhydrate de morphine 10 mg, 2 ampoules maximum par patiente."],
+["Une sage-femme peut-elle vacciner un homme de 70 ans contre la grippe ?",["Non, seulement les femmes","Seulement s'il vit avec une femme enceinte","Oui, la grippe est ouverte à toute la population","Seulement sur prescription médicale"],2,"Arrêté du 8 août 2023 : grippe pour tous, et tout le calendrier vaccinal pour toute personne concernée."],
+["Quel vaccin ne peut-elle pas administrer à une personne immunodéprimée ?",["Un vaccin inactivé","Un vaccin vivant atténué","Le vaccin antigrippal","Le vaccin coquelucheux"],1,"Les vaccins vivants atténués sont exclus chez l'immunodéprimé."],
+["Le partenaire d'une patiente a une Chlamydia asymptomatique. La sage-femme peut :",["seulement l'adresser à un médecin","lui prescrire l'antibiotique prévu au tableau III","rien, il n'est pas son patient","lui prescrire uniquement un dépistage"],1,"Depuis 2022, la liste inclut les partenaires (tableau III)."],
+["Délai de l'IVG médicamenteuse en ville ?",["5 SA","7 SA","9 SA","14 SA"],2,"Fin de la 7e semaine de grossesse, soit 9 SA."],
+["L'IVG instrumentale par une sage-femme se fait…",["en cabinet libéral","en établissement de santé, jusqu'à 16 SA","en centre de santé sexuelle","en téléconsultation"],1,"Établissement de santé, jusqu'à 14 semaines de grossesse (16 SA), décret 2024-367."],
+["Une sage-femme refuse de pratiquer une IVG. Elle doit :",["ne rien dire","informer sans délai et donner le nom de professionnels qui la réaliseront","pratiquer quand même","demander l'accord de l'Ordre"],1,"Clause de conscience, L.2212-8."],
+["Depuis le 1er septembre 2026, un arrêt de travail initial est plafonné à…",["15 jours","31 jours","62 jours","Pas de plafond"],1,"31 jours initial, 62 jours par prolongation, sauf justification (décret 2026-498)."],
+["Un congé pathologique prénatal est prescrit par…",["la sage-femme","le médecin","le pharmacien","la sage-femme référente"],1,"Il relève du médecin (L.1225-21 code du travail)."],
+["Depuis le 31 décembre 2025, la sage-femme peut-elle rééduquer le périnée après une chirurgie de prolapsus, sur prescription ?",["Oui","Non","Oui si le chirurgien l'accepte","Oui en établissement"],1,"Suppression de R.4127-324 : plus de rééducation sur prescription médicale pour une pathologie."],
+["La sage-femme peut-elle prescrire une échographie pelvienne chez une femme sans pathologie ?",["Non, il existe une liste fermée","Oui, si nécessaire à la prévention et au dépistage","Seulement pendant la grossesse","Seulement avec un médecin"],1,"Pas de liste d'examens : ceux nécessaires à la prévention et au dépistage, sans pathologie."],
+["Qui peut recevoir des substituts nicotiniques prescrits par la sage-femme ?",["La femme seulement","La femme et l'entourage de la femme enceinte ou de l'enfant","Tout fumeur","Personne"],1,"Tableau V : entourage, substituts nicotiniques uniquement."]
+];
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+// onglets
+const views=["cours","flashcards","quiz"];
+function show(v){if(!views.includes(v))v="cours";for(const x of views){$("v-"+x).hidden=x!==v;$("t-"+x).setAttribute("aria-selected",x===v)}}
+for(const b of document.querySelectorAll(".tabs button"))b.addEventListener("click",()=>{const v=b.dataset.v;try{history.replaceState(null,"",v==="cours"?location.pathname:"#"+v)}catch(e){}show(v);window.scrollTo({top:0})});
+const route=()=>{const h=location.hash.slice(1);if(views.includes(h))show(h);else if(h&&document.getElementById(h)&&$("v-cours").contains(document.getElementById(h)))show("cours")};
+window.addEventListener("hashchange",route);route();
+
+// flashcards
+let known=store.get("sf-known",{}),deck=[],pos=0;
+const themes=["Tous",...new Set(FC.map(c=>c[0]))];
+$("fc-theme").innerHTML=themes.map(t=>`<option>${t}</option>`).join("");
+function build(review){const t=$("fc-theme").value;deck=FC.map((c,i)=>i).filter(i=>(t==="Tous"||FC[i][0]===t)&&(!review||known[i]===false));if(review&&!deck.length){deck=FC.map((c,i)=>i).filter(i=>t==="Tous"||FC[i][0]===t)}pos=0;render()}
+function render(){const card=$("fc-card");card.classList.remove("flip");const i=deck[pos],c=FC[i];
+$("fc-t1").textContent=c[0]+" · "+(pos+1)+"/"+deck.length;$("fc-t2").textContent=c[0];$("fc-q").textContent=c[1];$("fc-a").textContent=c[2];
+const k=Object.values(known).filter(v=>v===true).length;$("fc-m").style.width=(k/FC.length*100)+"%";
+$("fc-count").textContent=k+" carte"+(k>1?"s":"")+" sue"+(k>1?"s":"")+" sur "+FC.length+" · "+Object.values(known).filter(v=>v===false).length+" à revoir"}
+function mark(v){known[deck[pos]]=v;store.set("sf-known",known);pos=(pos+1)%deck.length;render()}
+$("fc-card").addEventListener("click",()=>$("fc-card").classList.toggle("flip"));
+$("fc-card").addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();$("fc-card").classList.toggle("flip")}});
+$("fc-yes").addEventListener("click",()=>mark(true));$("fc-no").addEventListener("click",()=>mark(false));
+$("fc-prev").addEventListener("click",()=>{pos=(pos-1+deck.length)%deck.length;render()});
+$("fc-mix").addEventListener("click",()=>{for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}pos=0;render()});
+$("fc-review").addEventListener("click",()=>build(true));$("fc-theme").addEventListener("change",()=>build(false));
+build(false);
+
+// quiz
+let qi=0,score=0,order=[];
+function startQuiz(){order=QZ.map((q,i)=>i);for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}qi=0;score=0;q()}
+function q(){$("qz-m").style.width=(qi/QZ.length*100)+"%";
+if(qi>=QZ.length){$("qz-n").textContent="Terminé";const best=Math.max(store.get("sf-best",0),score);store.set("sf-best",best);
+$("qz-box").innerHTML=`<div class="score">${score}/${QZ.length}</div><p>${score>=13?"Excellent, c'est maîtrisé.":score>=9?"Bonne base : repasse les flashcards « à revoir ».":"Relis les parties 3, 7 et 8 du cours puis recommence."}</p><p class="ref">Meilleur score : ${best}/${QZ.length}</p><button class="btn pri" id="qz-re">Recommencer</button>`;$("qz-re").addEventListener("click",startQuiz);return}
+const d=QZ[order[qi]];$("qz-n").textContent="Question "+(qi+1)+" sur "+QZ.length+" · score "+score;
+$("qz-box").innerHTML=`<h3></h3>${d[1].map((o,k)=>`<button class="opt" data-k="${k}"></button>`).join("")}<div id="qz-x"></div>`;
+$("qz-box").querySelector("h3").textContent=d[0];
+const bs=[...$("qz-box").querySelectorAll(".opt")];bs.forEach((b,k)=>{b.textContent=d[1][k];b.addEventListener("click",()=>{if(bs.some(x=>x.disabled))return;bs.forEach(x=>x.disabled=true);
+const ok=k===d[2];if(ok)score++;bs[d[2]].classList.add("good");if(!ok)b.classList.add("bad");
+$("qz-x").innerHTML=`<div class="expl"><strong>${ok?"Exact.":"Pas tout à fait."}</strong> <span></span></div><div class="row" style="margin-top:12px"><button class="btn pri" id="qz-nx">${qi+1<QZ.length?"Question suivante":"Voir mon score"}</button></div>`;
+$("qz-x").querySelector("span").textContent=d[3];$("qz-nx").addEventListener("click",()=>{qi++;q();$("v-quiz").scrollIntoView({block:"start"})})})})}
+startQuiz();
+}
+</script>
+</body>
+</html>

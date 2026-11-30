@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="jeux.js"></script>
+<script src="sync.js" data-jeu="statique-pelvienne"></script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeux statique pelvienne</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study, warm and clear, a revision companion for a midwifery course
+   IDEA a deck of revision cards from a perineal-rehab course, dealt one at a time
+   PICTURE the live game card itself, large, under a berry band with the score
+   COLOUR berry #8f1d4c dominant band, blush support, teal for right, red for wrong, ochre streak
+   TYPE Sora display + Inter text
+   LAYOUT band with title and score, game tabs, one big card; phone stacks the same */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#170d12);--ink:light-dark(#22141a,#f5e9ee);--soft:light-dark(#6d5560,#c7aab7);--band:light-dark(#8f1d4c,#5e1233);--bandink:#fff;--blush:light-dark(#fbeef3,#2a1720);--line:light-dark(#ecd6df,#3d2430);--card:light-dark(#ffffff,#211319);--ok:light-dark(#0f7a64,#3fc9a6);--okbg:light-dark(#e3f5ef,#12352c);--ko:light-dark(#c42b2b,#ff7a7a);--kobg:light-dark(#fdecec,#3b1717);--acc:#f0a500;--berry:light-dark(#8f1d4c,#ef7aa8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.band{background:var(--band);color:var(--bandink);padding:22px max(4vw,16px) 0}
+.top{max-width:860px;margin:0 auto;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+h1{font:700 clamp(28px,5vw,40px)/1.05 Sora,sans-serif;letter-spacing:-.02em;margin:0}
+.sub{margin:4px 0 0;opacity:.85;font-size:15px}
+.stats{display:flex;gap:18px}
+.stat b{display:block;font:700 26px/1 Sora,sans-serif;white-space:nowrap}
+.stat span{font-size:13px;opacity:.85}
+.tabs{max-width:860px;margin:18px auto 0;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:none;border:0;background:transparent;color:#fff;opacity:.8;padding:12px 14px;min-height:44px;border-radius:12px 12px 0 0;font-weight:600;font-size:15px}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--berry);opacity:1}
+main{max-width:860px;margin:0 auto;padding:20px max(4vw,16px) 48px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+select{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;max-width:100%}
+.meta{color:var(--soft);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,4vw,30px);box-shadow:0 6px 0 var(--blush)}
+.tag{display:inline-block;background:var(--blush);color:var(--berry);font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;margin-bottom:10px}
+.q{font:600 clamp(20px,3.4vw,26px)/1.25 Sora,sans-serif;margin:0 0 18px;letter-spacing:-.01em}
+.opts{display:grid;gap:10px}
+.opt{text-align:left;border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:12px 14px;min-height:48px;line-height:1.35}
+.opt:hover:not(:disabled){border-color:var(--berry)}
+.opt.ok{background:var(--okbg);border-color:var(--ok);color:var(--ink)}
+.opt.ko{background:var(--kobg);border-color:var(--ko)}
+.opt:disabled{cursor:default}
+.ex{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--blush);font-size:15px}
+.ex b.okt{color:var(--ok)}.ex b.kot{color:var(--ko)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{border:0;background:var(--berry);color:var(--bg);font-weight:600;padding:12px 20px;border-radius:12px;min-height:46px}
+.btn.alt{background:var(--blush);color:var(--berry)}
+.prog{height:8px;background:var(--blush);border-radius:99px;overflow:hidden;margin-bottom:16px}
+.prog i{display:block;height:100%;background:var(--berry);transition:width .3s}
+.big{font:700 clamp(40px,9vw,64px)/1 Sora,sans-serif;color:var(--berry)}
+.vf{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.vf button{min-height:64px;border-radius:14px;border:0;font:700 20px Sora,sans-serif}
+.vf .t{background:var(--okbg);color:var(--ok)}.vf .f{background:var(--kobg);color:var(--ko)}
+.timer{font:700 22px Sora,sans-serif;white-space:nowrap}
+.flip{min-height:260px;display:flex;flex-direction:column;justify-content:center;cursor:pointer;text-align:center}
+.flip .q{margin:0}
+.back{white-space:pre-line;text-align:left;font-size:17px;line-height:1.55}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cols .opt{font-size:15px;padding:10px 12px}
+.opt.sel{border-color:var(--berry);background:var(--blush)}
+.opt.done{opacity:.55;background:var(--okbg);border-color:var(--ok)}
+.shake{animation:sh .35s}
+@keyframes sh{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.ans{counter-reset:n;display:grid;gap:8px;margin:0 0 14px;padding:0;list-style:none}
+.ans li{counter-increment:n;background:var(--okbg);border-radius:10px;padding:10px 12px 10px 44px;position:relative;font-size:15px}
+.ans li::before{content:counter(n);position:absolute;left:12px;top:9px;font:700 16px Sora,sans-serif;color:var(--ok)}
+.cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.cats button{min-height:56px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;padding:8px}
+.cats button:hover{border-color:var(--berry)}
+.item{font:600 clamp(19px,3.2vw,24px)/1.3 Sora,sans-serif;text-align:center;padding:26px 8px 22px}
+.pg{display:grid;gap:10px}
+.pr{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 3.2em;gap:10px;align-items:center;font-size:15px}
+.pr .m{height:12px;background:var(--blush);border-radius:99px;overflow:hidden}
+.pr .m i{display:block;height:100%;background:var(--berry)}
+.pr b{text-align:right;font-variant-numeric:tabular-nums}
+.miss{margin:14px 0 0;padding-left:20px;font-size:15px}
+.miss li{margin-bottom:8px}
+.empty{color:var(--soft);text-align:center;padding:30px 10px}
+@media(max-width:600px){.cols{gap:8px}.cols .opt{font-size:14px;padding:9px 10px}.pr{grid-template-columns:minmax(0,1fr) 5em 3em}.stats{gap:14px}.stat b{font-size:22px}}
+@media(prefers-reduced-motion:reduce){.shake{animation:none}.prog i{transition:none}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="top">
+    <div>
+      <h1>Statique pelvienne</h1>
+      <p class="sub">Rééducation périnéale · s'entraîner jusqu'à savoir par cœur</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="sMast">0 %</b><span>maîtrisé</span></div>
+      <div class="stat"><b id="sStreak">0</b><span>série</span></div>
+      <div class="stat"><b id="sErr">0</b><span>à revoir</span></div>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist" id="tabs"></nav>
+</header>
+<main id="app"></main>
+<script>
+{
+const TH={def:"Définitions & chiffres",ana:"Anatomie",iu:"Incontinence urinaire",pro:"Prolapsus & POP-Q",dou:"Douleurs & vaginisme",pos:"Posture & bassin",exa:"Examen clinique",comp:"Examens complémentaires",trt:"Traitements",uro:"Urodynamique",reeduc:"Muscle & rééducation",meth:"Méthodes & exercices"};
+// [thème, question, [bonne réponse en premier, ...], explication]
+const Q=[
+["def","Définition de la statique pelvienne ?",["L'ensemble des désordres anatomiques et fonctionnels liés à la faiblesse des tissus de soutien des organes pelviens","La position normale des organes pelviens au repos","L'ensemble des muscles du plancher pelvien","Un trouble uniquement lié aux accouchements"],"Facteurs anatomiques, nerveux, traumatisants, structurels ou psychologiques → troubles urinaires, fonctionnels, sexuels ou sociaux."],
+["def","Prévalence de l'incontinence urinaire chez les femmes (population générale) ?",["25 à 45 %","5 à 10 %","60 à 70 %","Moins de 1 %"],"Écart lié aux définitions disparates, à la difficulté de recueil et à la diversité des formes."],
+["def","Part estimée des femmes de 45 à 80 ans touchées par un prolapsus ?",["41 %","12 %","17,3 %","80 %"],"41 % ne veut pas dire 41 % de stades 4. Le nombre de femmes concernées augmente de 12 % par an."],
+["def","Prévalence des douleurs périnéales chroniques (étude 2021) ?",["17,3 % des femmes","41 % des femmes","2 % des femmes","57 % des femmes"],"Selon les études : 2,3 à 30,9 %."],
+["def","Post-partum : part des patientes ayant encore des douleurs périnéales à distance ?",["6 à 12 %","30 à 40 %","Moins de 1 %","50 %"],""],
+["def","Part des filles de 5 à 14 ans concernées par l'IU ?",["5 à 11 %","Aucune","25 à 45 %","50 %"],"Ce n'est pas une maladie de la femme âgée : posez la question des fuites à toute jeune fille."],
+["def","Pourquoi les chiffres de l'IU varient-ils autant ?",["Définitions disparates, recueil difficile, formes diverses","Erreurs de calcul","Une seule étude existe","Les femmes ne consultent jamais"],"Pays anglo-saxons : fuites après 40 ans parfois jugées « normales ». En France, IU dès qu'il y a des fuites."],
+["def","Lequel n'est PAS un facteur de risque de prolapsus cité ?",["Le DIU au cuivre","Le tabac et la toux chronique","L'obésité","Les pathologies du collagène"],"Facteurs : génétique/ethnie, grossesses, chirurgies pelviennes, pathologies neuromusculaires et du collagène, tabac/toux, obésité, activité physique, âge et ménopause."],
+["def","En France métropolitaine, premier maillon du suivi gynécologique ?",["La sage-femme","Le gynécologue de ville","Le kinésithérapeute","L'urologue"],"En Polynésie, surtout dans les îles, aussi."],
+["def","Pourquoi plus de douleurs périnéales en région parisienne ?",["Les femmes consultent davantage et beaucoup ont subi une excision","La pollution","Plus d'épisiotomies","Plus de sport"],""],
+["ana","Ordre des organes pelviens d'avant en arrière ?",["Vessie, utérus, rectum","Utérus, vessie, rectum","Rectum, utérus, vessie","Vessie, rectum, utérus"],""],
+["ana","Sur quoi s'insère le périnée ?",["Sur un muscle : l'obturateur interne, via l'arcade tendineuse","Directement sur le pubis","Sur le fémur","Sur le sacrum"],"C'est ce qui permet l'étirement de l'accouchement."],
+["ana","Pourquoi « diaphragme » pelvien plutôt que « plancher » ?",["Il bouge : il suit la respiration, le rire, la course, la voix","Il est rigide","Il est horizontal","C'est un mot anglais"],""],
+["ana","Longueur de l'urètre ?",["2,5 à 4,5 cm","8 cm","0,5 à 1 cm","10 à 12 cm"],""],
+["ana","Qu'est-ce que le trigone vésical ?",["Un bourrelet au fond de la vessie où s'abouchent les deux uretères","Le col vésical","Un ligament utérin","Le sphincter anal"],""],
+["ana","Les trois couches de fibres lisses du détrusor ?",["Plexiforme, circulaire moyenne, longitudinale externe","Striée, lisse, cardiaque","Muqueuse, séreuse, adventice","Interne, moyenne, profonde"],""],
+["ana","Angle entre canal anal et partie postérieure du rectum ?",["90°","45°","180°","120°"],"Valeur de livre ; certaines anatomies donnent une fausse impression de rectocèle."],
+["ana","Rôle du fascia pubo-cervical ?",["Former un appui sous l'urètre, comprimé contre lui à l'effort","Fermer l'anus","Tenir les ovaires","Former le trigone"],""],
+["ana","Le paracervix (hamac tendineux) comprend :",["Ligaments utéro-sacrés, ligaments cardinaux, fascia pubo-cervical","Ligaments ronds et larges","Psoas et iliaque","Fessiers et adducteurs"],"Il soutient vessie, col et vagin."],
+["ana","Autre nom du ligament cardinal ?",["Ligament de Mackenrodt","Ligament de Cooper","Ligament de Treitz","Arcade d'Alcock"],""],
+["ana","Où le nerf pudendal est-il accessible au toucher vaginal ?",["Au niveau de l'épine sciatique","Au niveau du pubis","Au niveau du col","Au niveau du coccyx"],"Si le nerf est lésé, la pression à cet endroit est très douloureuse."],
+["ana","Les trois nerfs du bas appareil urinaire ?",["Pudendal, hypogastrique, pelvien","Sciatique, fémoral, obturateur","Pudendal, sciatique, crural","Vague, phrénique, pelvien"],""],
+["ana","Une suture piquée dans le nerf dorsal du clitoris provoque :",["Une excitation clitoridienne permanente pendant 6 à 8 mois","Une incontinence anale","Un prolapsus","Rien"],""],
+["ana","Une éraillure près du clitoris qui ne saigne pas :",["Ne se suture pas, elle cicatrise seule","Se suture toujours","Se cautérise","Impose des antibiotiques"],"Un peu d'huile de tamanu suffit."],
+["ana","Chirurgie bariatrique : risque pour la statique ?",["Perte du soutien graisseux → prolapsus ou IU","Aucun","Renforcement du périnée","Vaginisme"],"L'équilibre revient, mais lentement."],
+["ana","Un utérus rétroversé à l'examen :",["Variante qu'on respecte, sans chercher à la corriger","Doit être opéré","Signe un prolapsus stade 4","Contre-indique la grossesse"],""],
+["ana","Le fascia obturateur sépare :",["La cavité pelvienne du muscle obturateur interne","La vessie de l'utérus","Le rectum du vagin","Le pubis du coccyx"],""],
+["ana","Pourquoi a-t-on peu de solutions pour le rectocèle ?",["L'intestin est trop souple pour qu'un dispositif soit efficace","Il est toujours indolore","Il disparaît seul","Il est rarissime"],"La constipation peut à elle seule provoquer un rectocèle : demandez toujours le transit."],
+["iu","Définition de l'incontinence urinaire ?",["Miction incomplète et involontaire","Miction douloureuse","Mictions trop fréquentes","Impossibilité d'uriner"],"Une fuite d'urine alors qu'on n'a pas décidé d'uriner."],
+["iu","Définition de l'urgenturie ?",["Miction désordonnée et irrépressible par contractions vésicales non inhibées","Miction incontrôlable lors d'un effort","Difficulté d'émission des urines","Augmentation du nombre de mictions"],"Ancien nom : hyperactivité vésicale."],
+["iu","Fuite en entendant l'eau couler ou en mettant la clé dans la serrure :",["Urgenturie (miction induite)","IU d'effort","Dysurie","Rétention"],""],
+["iu","Être réveillée la nuit par le besoin (hors grossesse) évoque :",["Une urgenturie","Une IU d'effort","Un prolapsus","Une pudendalgie"],"La nuit, la vessie est au repos."],
+["iu","L'énurésie est classée dans :",["Les urgenturies","Les IU d'effort","Les dysuries","Les prolapsus"],"Les femmes ayant eu une énurésie ont souvent une urgenturie adulte."],
+["iu","L'effort le plus violent que produise le corps ?",["L'éternuement","La toux","Le saut","Le port de charge"],""],
+["iu","Le fou rire relève plutôt de :",["L'urgenturie ou l'IU mixte","L'IU d'effort pure","La dysurie","La pollakiurie"],"Selon les écoles, inclassable ou urgenturie."],
+["iu","Les deux sortes d'IU d'effort ?",["Hypermobilité du col vésical (perte de support) et insuffisance sphinctérienne","Myogène et neurogène","Urgenturie et dysurie","Rétention et pollakiurie"],""],
+["iu","Méat béant à l'examen :",["Insuffisance sphinctérienne","Hypermobilité cervico-urétrale","Urgenturie","Rectocèle"],""],
+["iu","Cause myogène ou neurogène, instabilité urétrale : mécanisme de…",["L'urgenturie","L'IU d'effort","Le prolapsus","Le vaginisme"],""],
+["iu","Poser une sonde urinaire sans traumatiser le sphincter :",["Demander à la patiente d'essayer d'uriner à l'insertion","Forcer doucement","Prendre le plus gros diamètre","Faire tousser"],"Son cerveau ouvre alors un peu le sphincter. Ne jamais forcer."],
+["iu","IU mixte =",["IU d'effort + urgenturie","Urgenturie + dysurie","IU urinaire + anale","IU d'effort + prolapsus"],""],
+["iu","Restreindre les boissons dans l'urgenturie :",["Ne règle souvent rien : il faut continuer à boire","Traitement de 1re intention","Guérit l'énurésie","Indispensable"],""],
+["iu","Dans l'IUE par hypermobilité, qui assure normalement la continence ?",["Le fascia juste devant la symphyse (le hamac)","La symphyse elle-même","Le coccyx","Le piriforme"],""],
+["iu","Une incontinence juste après l'accouchement :",["Est assez attendue et ne prédit pas une IU à 3 mois","Signe une IU définitive","Impose une chirurgie","Est rarissime"],""],
+["pro","Seul prolapsus sans suffixe « -cèle » ?",["Hystéroptose","Cystocèle","Rectocèle","Élytrocèle"],""],
+["pro","L'élytrocèle correspond à :",["Des anses intestinales coincées entre rectum et utérus","La vessie","L'urètre","Le dôme vaginal"],"Très douloureux, rare."],
+["pro","Le prolapsus du dôme vaginal survient :",["Seulement après hystérectomie","Pendant la grossesse","Chez l'enfant","Après une césarienne"],"Rarissime avec les techniques françaises."],
+["pro","Étymologie de « prolapsus » ?",["Pro (en avant) + lapsus (tomber)","Pro (pour) + lapsus (erreur)","Descente en grec","Boule en latin"],""],
+["pro","Les 4 prolapsus pelviens majeurs ?",["Cystocèle, hystéroptose, rectocèle, élytrocèle","Cystocèle, urétrocèle, rectocèle, dôme","Hystéroptose, urétrocèle, élytrocèle, dôme","Rectocèle, cystocèle, urétrocèle, colpocèle"],""],
+["pro","Symptôme présent chez 100 % des femmes avec prolapsus ?",["Sensation de boule vaginale","Pesanteur pelvienne","Dyspareunie","Béance vulvaire"],""],
+["pro","Fréquence de la pesanteur pelvienne dans le prolapsus ?",["80 %","100 %","10 %","30 %"],""],
+["pro","Fréquence de la dyspareunie dans le prolapsus ?",["10 %","80 %","100 %","50 %"],"Contrairement aux idées reçues."],
+["pro","Anxiété dans le prolapsus ?",["50 %","10 %","100 %","5 %"],"Beaucoup sont traitées pour anxiété ou dépression alors que la cause est le prolapsus."],
+["pro","Cystocèle : ce que décrit la patiente",["Boule molle, mictions en deux temps, infections urinaires à répétition","Quelque chose de dur qui descend","Constipation, doigts dans le vagin","Douleur assise"],""],
+["pro","Hystéroptose : ce qu'on voit",["Le col sort en premier","La paroi antérieure lisse qui bombe","La paroi postérieure qui bombe","Un méat béant"],"Ménopausée : le col s'allonge, l'utérus devient cylindrique."],
+["pro","Rectocèle : ce qu'on voit",["La paroi vaginale postérieure qui bombe","La paroi antérieure qui bombe","Le col qui sort","Rien"],""],
+["pro","Périnée descendu ou descendant ?",["Descendu : lâché en permanence ; descendant : lâche à l'effort","L'inverse","Synonymes","Descendu : seulement à la toux"],""],
+["pro","POP-Q : quel est le repère zéro ?",["L'hymen","La vulve","Les petites lèvres","Le col"],"Négatif au-dessus, positif au-delà."],
+["pro","Longueur du vagin retenue pour la POP-Q ?",["Environ 8 cm","3 cm","12 cm","15 cm"],""],
+["pro","POP-Q stade 2 ?",["De −1 à +1 cm","De −3 à −1 cm","Au-delà de +1 cm","Éversion totale"],""],
+["pro","Cystocèle stade 0 ?",["Sommet à moins de −3 cm","Moins de −8 cm","De −1 à +1","Plus de +1"],""],
+["pro","Col utérin stade 0 ?",["Moins de −8 cm","Moins de −3 cm","De −1 à +1","Plus de +8"],""],
+["pro","POP-Q stade 4 ?",["Éversion totale (> +8)","Plus de +1","De −1 à +1","De −3 à −1"],""],
+["pro","Que signifie « C0 H1 R4 » ?",["Pas de cystocèle, hystéroptose stade 1, rectocèle stade 4","Cystocèle à 0 cm, hymen à 1 cm…","Combinaison impossible","Rectocèle stade 1"],"Les étages descendent indépendamment."],
+["pro","La décision de traiter un prolapsus repose sur :",["La qualité de vie, pas le seul stade","Le stade seul","L'âge","Le nombre d'enfants"],"Si elle vit bien avec, on surveille d'une année sur l'autre."],
+["pro","Un prolapsus met-il la vie en danger ?",["Non : l'enjeu est la qualité de vie et le retentissement psychique","Oui, toujours","Oui dès le stade 2","Seulement chez la jeune"],""],
+["pro","Un prolapsus donne plus souvent :",["Une dysurie qu'une incontinence","Une incontinence qu'une dysurie","Une rétention aiguë","Une pollakiurie"],""],
+["dou","Douleur battante : origine ?",["Vasculaire","Musculaire","Nerveuse","Dermatose"],"Varicocèle, varices vulvaires, hémorroïdes."],
+["dou","Douleur transfixiante, crampoïde : origine ?",["Musculaire","Vasculaire","Digestive","Psychologique"],"Obturateur, piriforme, coccygien, muscles du périnée."],
+["dou","Douleur positionnelle : origine ?",["Nerveuse","Digestive","Dermatose","Vasculaire"],"Rachis, cerveau ; nerfs pudendal, obturateur, ilio-inguinal."],
+["dou","Douleur diffuse : origine ?",["Digestive","Nerveuse","Musculaire","Vasculaire"],"Côlon irritable, constipation."],
+["dou","Prurit et gêne : origine ?",["Dermatose","Psychologique","Musculaire","Organique"],"Sécheresse, lichen scléreux, psoriasis, eczéma, cancer de la vulve."],
+["dou","Définition de la pudendalgie ?",["Stimulation par compression anormale du nerf pudendal","Hypercontraction vestibulaire","Douleur de cicatrice","Inflammation vésicale"],""],
+["dou","Pudendalgie : position qui aggrave ?",["Assise","Debout","Couchée","Accroupie"],"La patiente ne tient pas assise."],
+["dou","Pudendalgie : quand la douleur augmente-t-elle ?",["Au fil de la journée, et surtout après la défécation","Le matin au réveil","La nuit seulement","Pendant les rapports"],""],
+["dou","Pudendalgie : laquelle est FAUSSE ?",["Dyspareunie fréquente","Pas d'incontinence","Hypersensibilité au remplissage vésical","TV douloureux aux épines sciatiques"],"Pas de dyspareunie : les rapports restent possibles."],
+["dou","Canal où le nerf pudendal peut être comprimé ?",["Canal d'Alcock","Canal de Nuck","Canal inguinal","Canal carpien"],"Aussi : pince ligamentaire, niveau musculaire."],
+["dou","Le bloc honteux, c'était :",["De la xylocaïne aux deux épines sciatiques par voie vaginale","Une péridurale","Une rachianesthésie","Une anesthésie de la vulve"],"Pour l'épisiotomie, avant la péridurale."],
+["dou","Définition du vaginisme ?",["Hypercontraction vestibulaire inconsciente","Sécheresse vaginale","Compression du nerf pudendal","Infection vaginale"],""],
+["dou","Vaginisme secondaire :",["Rapports d'abord normaux, puis douloureux ou impossibles","A toujours existé","Uniquement nerveux","Chez l'enfant"],""],
+["dou","Cause principale du vaginisme primaire ?",["Anxiété de pénétration (éducation, réflexe pavlovien, culture)","Accouchement traumatique","Endométriose","Prolapsus"],""],
+["dou","Cause croissante de vaginisme et de dyspareunie ?",["L'endométriose","Le diabète","La ménopause","Le cyclisme"],""],
+["dou","Âge fréquent de l'excision ?",["Entre 7 et 10 ans","À la naissance","À 18 ans","Pendant la grossesse"],"Mutilation sans fondement religieux, douleurs chroniques."],
+["dou","Le « muscle cauchemar » qui mime douleurs périnéales et vaginisme ?",["Le pyramidal (piriforme)","Le psoas","Le grand fessier","Le pubo-rectal"],"Orienter vers le kinésithérapeute."],
+["pos","« Chef d'orchestre » de la mobilité périnéale ?",["Le coccyx","Le pubis","Le sacrum","Le fémur"],"Coccyx figé = périnée figé."],
+["pos","Selon le schéma de Kamina, l'équilibre exige :",["Une colonne, une paroi abdominale et un périnée compétents","Le périnée seul","Le diaphragme et le cœur","Les fessiers et adducteurs"],"Si l'un fait défaut, le périnée porte tout."],
+["pos","À l'expiration, le périnée :",["Remonte avec le diaphragme","Descend","Ne bouge pas","Se relâche"],"Synchronisme abdomino-périnéo-diaphragmatique."],
+["pos","La respiration inversée, c'est :",["Pousser vers le bas en soufflant","Respirer par le nez","Ne jamais bouger l'abdomen","Respirer lentement"],"Elle abîme très facilement le périnée."],
+["pos","Les trois diaphragmes ?",["Haut du tronc, respiratoire (médian), pelvien","Pelvien, urogénital, anal","Thoracique, cervical, crânien","Abdominal, dorsal, lombaire"],""],
+["pos","Attitude « naturelle » :",["Génétique : on est faite comme ses parents","Imposée par le travail","Liée à une pathologie de l'enfance","Compensation d'une douleur"],""],
+["pos","Attitude « adaptée » :",["Compensation face à une douleur ou une activité","Génétique","Congénitale","Imposée par le poids"],""],
+["pos","La posture s'observe :",["Pieds nus","Avec chaussures","Assise","Allongée"],""],
+["pos","Que vaut-il mieux ?",["Un bassin un peu hyperlaxe qu'un bassin bloqué","Un bassin bloqué","Un bassin rigide","Peu importe"],""],
+["pos","Dépression normale au niveau de la symphyse pubienne ?",["Environ 0,5 cm","Un doigt","3 cm","Aucune"],"Un doigt d'écart = bassin desserré."],
+["pos","Hauteur de talons conseillée (silhouettes 3 et 4) ?",["2 à 3 cm","9 cm","Toujours pieds nus","5 à 7 cm"],"Ils redressent la voûte et recréent la cambrure."],
+["pos","Selon l'intervenante, la mâchoire est :",["Le reflet du bassin","Sans lien","Le reflet des pieds","Le reflet du diaphragme"],"Interroger : coup du lapin, chirurgie de la mâchoire, orthodontie."],
+["pos","Abdominaux et incontinence :",["On les garde, bien faits avec le périnée serré","On les arrête","On les fait en poussant","Même mal faits, ils protègent"],""],
+["pos","Silhouette de référence ?",["La n° 5","La n° 1","La n° 3","La n° 4"],"Courbures harmonieuses, abdominaux compétents."],
+["pos","Fortes cambrure et bassin très profond (silhouette 2) :",["Les forces partent dans le bassin profond, périnée plutôt protégé","Le périnée porte tout","Risque maximal","Aucun lien avec la statique"],"Peu de rééducation en Guyane, selon l'intervenante."],
+["exa","Utérus mobile au TV : jusqu'à quand est-ce normal ?",["Environ 3 mois après l'accouchement","Toujours","Jamais","Après la ménopause"],"Un utérus qui « se promène » à 20 ans peut annoncer une hystéroptose."],
+["exa","Les trois faisceaux des muscles élévateurs de l'anus ?",["Pubo-coccygien, pubo-rectal, ilio-coccygien","Bulbo-spongieux, transverse, ischio-caverneux","Psoas, iliaque, obturateur","Piriforme, coccygien, obturateur"],""],
+["exa","Le « muscle de la continence », le plus fin ?",["Pubo-coccygien (pubo-viscéral)","Ilio-coccygien","Pubo-rectal","Grand fessier"],"Se teste au niveau de l'urètre et de l'anus."],
+["exa","Faisceau le plus large, « trampoline », le mieux senti au TV ?",["Ilio-coccygien","Pubo-coccygien","Pubo-rectal","Obturateur interne"],""],
+["exa","Faisceau au double rôle (continence et maintien), plus épais ?",["Pubo-rectal","Ilio-coccygien","Pubo-coccygien","Piriforme"],""],
+["exa","Testing coté 3 :",["Contraction bien perçue sans résistance, 5 s, 3 fois","Traces, 1 s","Forte résistance, plus de 5 fois","Rien"],""],
+["exa","Testing coté 5 :",["Forte résistance, 5 s, plus de 5 fois","Résistance légère, 5 s, 5 fois","Sans résistance, moins de 5 s","Traces"],""],
+["exa","Testing coté 1 :",["Traces, 1 s, 1 fois","Rien","Sans résistance, moins de 5 s, 2 fois","Résistance légère"],""],
+["exa","Une limite du testing classique :",["Un testing excellent n'exclut pas une incontinence","Il évalue tous les faisceaux","Plus personne ne l'utilise","Il remplace l'interrogatoire"],"En cas d'urgenturie, c'est le cerveau qui commande le relâchement."],
+["exa","Quand on demande de serrer, la patiente contracte souvent d'abord :",["Les fessiers, puis les adducteurs","Le psoas, puis le diaphragme","La mâchoire","Rien d'autre"],""],
+["exa","TV pour la statique : les doigts partent…",["Vers le bas (périnée postérieur)","Vers le haut","Vers le col seulement","Vers le rectum"],"À l'inverse du TV gynécologique habituel."],
+["exa","Au TV, un creux en longeant la paroi signe :",["Une désinsertion périnéale","Un cystocèle","Une urétrocèle","Un kyste"],"Causes : forceps avec rotation, accouchement trop rapide."],
+["exa","Urètre dur et inflammatoire au TV :",["Infection urinaire","Normal","Kyste","Urétrocèle"],""],
+["exa","Douleur à la mobilisation de l'utérus : penser à…",["L'endométriose","Un cystocèle","Une pudendalgie","Un rectocèle"],""],
+["exa","Des anses qui « rebondissent » dans les culs-de-sac :",["Élytrocèle","Rectocèle","Cystocèle","Endométriose"],""],
+["exa","Manœuvre de Bonney : pas de fuite à la toux signifie :",["Un soutien sous-urétral (bandelette, pessaire) corrigerait l'IU","Une urgenturie","Qu'il faut une promontofixation","Un sphincter détruit"],""],
+["exa","Stries radiées de l'anus manquantes à un endroit :",["Probable lésion du sphincter anal","Hémorroïdes","Normal","Fissure"],"Un anus normal ressemble à un « soleil »."],
+["exa","Grille de l'intervenante : total ?",["/50, divisé par 10 = /5","/20","/100","/16"],""],
+["exa","Grille : bloc « statique pelvienne » sur…",["/16","/15","/14","/5"],"Qualité musculaire /15, qualité de vie /5, maîtrise /14."],
+["exa","Grille : utérus rétroversé coté…",["1 (le col appuie sur la vessie)","0","2","Non coté"],"0 = utérus trop mobile, 2 = normal."],
+["exa","Le réflexe périnéal (contraction en riant, toussant) :",["Rare ; celles qui l'ont n'ont souvent pas besoin de rééducation","Présent chez toutes","Pathologique","Signe d'urgenturie"],""],
+["exa","Elle dit avoir des fuites depuis 10 ans :",["Comptez plutôt 20","Comptez 5","C'est exact","Comptez 10"],"Une femme minimise toujours l'ancienneté, par honte d'avoir attendu."],
+["exa","Utérus fibromateux :",["À traiter avant de proposer rééducation ou bandelette","Sans importance","Protège de l'hystéroptose","Contre-indique le pessaire"],""],
+["comp","Le pad test mesure :",["La quantité d'urine perdue","La pression vésicale","Le résidu","Le débit"],"Simple : une balance et des serviettes."],
+["comp","Durée du calendrier mictionnel ?",["3 jours (72 h), consécutifs ou non","1 jour","1 semaine","1 mois"],""],
+["comp","Capacité vésicale estimée par le calendrier :",["Diurèse des 24 h ÷ nombre de mictions","Volume max × 2","Boissons ÷ mictions","Résidu × 10"],""],
+["comp","Examens accessibles à la sage-femme ?",["Pad test, calendrier mictionnel, échographie du résidu","Bilan urodynamique","Défécographie","ENMG"],""],
+["comp","Examen de référence de la dyschésie / constipation terminale ?",["La défécographie","La manométrie","L'ENMG","Le pad test"],""],
+["comp","Volume de baryte injecté en défécographie ?",["Environ 250 ml","50 ml","1 L","10 ml"],""],
+["comp","Sonde utilisée en manométrie ano-rectale ?",["Sonde d'Arhan","Sonde de Foley","Sonde de Bonney","Sonde de Kamina"],""],
+["comp","L'encoprésie s'explore par :",["La manométrie ano-rectale","Le pad test","La défécographie","L'échographie du résidu"],"Défaut d'information sensitive de l'ampoule et du canal anal."],
+["comp","Examen déterminant dans les douleurs périnéales ?",["L'ENMG (électroneuromyographie)","Le pad test","Le calendrier mictionnel","L'échographie du résidu"],""],
+["comp","Sphincter anal normal à l'échographie :",["Un anneau noir complet","Un anneau interrompu","Un anneau blanc","Invisible"],""],
+["comp","Pourquoi un bilan urodynamique avant chirurgie ?",["Dans une IU mixte, l'opération corrige l'effort mais pas l'urgenturie","Il remplace l'examen clinique","Il est simple","La sage-femme le fait"],""],
+["comp","Résidu post-mictionnel toléré ?",["Jusqu'à 10 % de la capacité vésicale","50 %","200 ml","Aucun"],"Ex. 35 ml pour 350 ml."],
+["comp","Hystéroptose de stade 4 : examens complémentaires ?",["Aucun n'est nécessaire","Bilan urodynamique obligatoire","IRM","Défécographie"],""],
+["comp","Comment se crée une « méga-vessie » ?",["En se retenant sans cesse ou sans finir ses mictions","En buvant trop","En urinant à chaque B1","Par l'effort"],"Allez uriner quand vous en avez besoin."],
+["comp","Durée d'un bilan urodynamique ?",["Environ 1 h","5 min","1 journée","3 jours"],"Peu douloureux mais très désagréable."],
+["trt","Traitement de 1re intention des IU et prolapsus (sauf stade 4) ?",["La rééducation périnéale","La chirurgie","Les anticholinergiques","Le Botox"],""],
+["trt","Rééducation postnatale sans prescription : quand commencer ?",["Dans les 10 à 12 semaines après l'accouchement","Après 1 an","Avant l'accouchement","À 6 mois"],""],
+["trt","En Polynésie, qui fixe le nombre de séances ?",["Le médecin","Le rééducateur","La patiente","La sage-femme seule"],"En France, c'est le rééducateur."],
+["trt","Médicament pour l'IU d'effort pure ?",["Aucun : c'est l'effort qui provoque la fuite","Oxybutynine","Desmopressine","Tamsulosine"],""],
+["trt","Premier réflexe avant toute rééducation ?",["Un ECBU","Un bilan urodynamique","Une IRM","Un frottis"],"Une infection silencieuse entretient l'incontinence."],
+["trt","Mode d'action des anticholinergiques ?",["Ils inhibent les contractions du détrusor","Ils ferment le sphincter","Ils réduisent la production d'urine","Ils assouplissent le vagin"],"Les plus utilisés ; effets secondaires fréquents, mauvaise adhésion."],
+["trt","Lequel n'est PAS un anticholinergique ?",["Desmopressine (Minirin)","Oxybutynine (Ditropan)","Solifénacine (Vésicare)","Fésotérodine (Toviaz)"],""],
+["trt","La desmopressine (Minirin) est :",["Un antidiurétique, surtout chez l'enfant énurétique","Un anticholinergique","Un antiépileptique","Un œstrogène"],""],
+["trt","La tamsulosine est :",["Un sympatholytique relaxant des fibres lisses et striées","Un anticholinergique","Un antidiurétique","Un antibiotique"],"Risque d'hypotension orthostatique."],
+["trt","La gabapentine (en association) :",["Antiépileptique, limite l'hyperexcitabilité nerveuse de la vessie","Antidiurétique","Œstrogène","Anticholinergique"],""],
+["trt","Pourquoi les œstrogènes aident-ils ?",["La carence assèche et rigidifie le vagin, tracte la vessie et désaligne l'urètre","Ils ferment le sphincter","Ils réduisent la diurèse","Ils tuent les bactéries"],"Peuvent suffire à régler l'IU."],
+["trt","Durée d'effet de la toxine botulique ?",["3 à 6 mois","Définitive","1 semaine","5 ans"],""],
+["trt","Le Bulkamid :",["Produit de comblement péri-urétral dans l'IU d'effort","Un anticholinergique","Un pessaire","Une bandelette"],""],
+["trt","Neuromodulation sacrée : sur quelle racine ?",["S3","L1","S1","D10"],"Pacemaker remplaçant l'information nerveuse."],
+["trt","Neuromodulation : phase test ?",["Boîtier externe pendant 2 à 3 mois","Pas de test","1 jour","1 an"],""],
+["trt","Sphincter artificiel : où est la pompe ?",["Dans la grande lèvre","Dans la vessie","Sous la peau du ventre","Dans le vagin"],"Manchon gonflable autour de l'urètre + réservoir."],
+["trt","Homéopathie de l'intervenante dans l'urgenturie ?",["Causticum 15 CH","Arnica 9 CH","Sepia 5 CH","Nux vomica 15 CH"],"Plusieurs fois par jour pendant un mois."],
+["trt","Neurostimulation tibiale : où ?",["À la cheville","Au genou","Au poignet","Au sacrum"],"Au moins 20 min/jour ; résultats mitigés."],
+["trt","TOT et TVT :",["TOT par les trous obturateurs ; TVT derrière la symphyse","TOT derrière la symphyse ; TVT par les trous obturateurs","Identiques","TOT pour l'urgenturie"],"Efficacité équivalente."],
+["trt","Pourquoi 15 jours de repos après une bandelette ?",["Aucun point de fixation : c'est la fibrose qui la maintient","Anesthésie générale","Grande cicatrice","Prothèse au promontoire"],""],
+["trt","Indication de la bandelette sous-urétrale ?",["IU d'effort (et composante d'effort d'une IU mixte)","Urgenturie","Rectocèle","Vaginisme"],""],
+["trt","Risque d'une bandelette trop serrée ?",["Rétention, parfois 6 mois d'autosondage","Incontinence anale","Prolapsus","Aucun"],""],
+["trt","Suites d'une promontofixation ?",["1 mois de repos strict, régime anti-constipation","15 jours","Aucune","6 mois d'autosondage"],"Ni banane, ni riz."],
+["trt","Durée de vie d'une prothèse de promontofixation ?",["Environ 20 ans","5 ans","À vie","2 ans"],""],
+["trt","Pessaire anneau : indication ?",["Cystocèle","Hystéroptose","Rectocèle","Élytrocèle"],""],
+["trt","Pourquoi pas d'anneau dans l'hystéroptose ?",["L'utérus passe au travers","Trop cher","Trop gros","Il infecte"],""],
+["trt","Pessaire donut :",["Soutènement + remplissage, dur, pour la patiente âgée non autonome","Souple et conique","Seulement la cystocèle","Remplissage seul"],""],
+["trt","Pessaire cube : effet ?",["Remplissage","Soutènement","Aucun","Fermeture du sphincter"],"Souple ; sur un rectocèle, améliore sans régler."],
+["trt","Changer un pessaire :",["Tous les 2 à 3 ans","Chaque mois","Tous les 10 ans","Jamais"],"Le silicone devient poreux."],
+["trt","Patiente âgée avec pessaire : retrait…",["Tous les 3 mois","Chaque jour","Tous les ans","Jamais"],"Nettoyage eau et savon, repositionnement."],
+["trt","Avant toute pose de pessaire :",["Un frottis","Une IRM","Un bilan urodynamique","Un ECBU"],""],
+["trt","Vaseline dans les alvéoles du cube :",["Évite l'effet ventouse, le retrait douloureux et la fibrose","Désinfecte","Parfume","Rigidifie"],""],
+["trt","Sécheresse vaginale importante avant un pessaire :",["Traiter d'abord (œstrogènes)","Ignorer","Contre-indication définitive","Mettre un donut"],""],
+["uro","Miction normale :",["Volontaire, rapide, complète, sans effort","Fréquente, rapide, poussée","Lente, nocturne","Douloureuse"],""],
+["uro","Durée normale d'une miction ?",["30 s à 1 min","5 s","3 à 5 min","10 min"],""],
+["uro","Nombre normal de mictions par jour ?",["Environ 6 (6 à 8 admis)","2","12 à 15","20"],""],
+["uro","Capacité vésicale ?",["Jusqu'à 500 ml (habituellement 350 à 400)","100 ml","1 L","2 L"],""],
+["uro","Le parasympathique :",["Vidange (contraction du détrusor), S2–S4","Continence, D10–L2","Sphincter strié","Contrôle volontaire"],""],
+["uro","L'orthosympathique :",["Continence (col et urètre contractés, détrusor relâché), D10–L2","Vidange, S2–S4","Contrôle volontaire","Relais"],""],
+["uro","Le centre somatique :",["S2–S4, sphincter strié via le nerf pudendal","D10–L2, détrusor","Cortex frontal","Protubérance"],""],
+["uro","Centre activateur protubérantiel :",["Synergie vésico-sphinctérienne","Contrôle volontaire","Émotions","Relais"],"Le détrusor se contracte quand le sphincter s'ouvre."],
+["uro","Cortex frontal :",["Contrôle volontaire : décider d'uriner ou non","Synergie","Émotions","Relais"],""],
+["uro","Premier besoin (B1) ?",["≈ 50 % de la capacité (150 à 300 ml)","≈ 90 %","≈ 10 %","≈ 75 %"],""],
+["uro","Troisième besoin (B3) ?",["≈ 90 % : il faut y aller","≈ 50 %","≈ 75 %, peut être différé","Douleur"],""],
+["uro","Le nerf pudendal intervient :",["Seulement au besoin imminent","Dès B1","Jamais","Dès B2"],"Dans l'urgenturie, il se relâche à contretemps."],
+["uro","La « fausse incontinence » :",["À force d'ignorer le B3, le sphincter cède","Une urgenturie","Une IU d'effort","Une dysurie"],"L'enfant qui joue et finit par se mouiller."],
+["uro","Uriner systématiquement dès le premier besoin :",["Fait perdre sa compliance au détrusor","Est recommandé","Évite les infections","Augmente la capacité"],"Une vessie habituée à 150 ml finit à 100 ml."],
+["uro","Volume uriné normal par miction ?",["≈ 250 ml","≈ 50 ml","≈ 600 ml","≈ 1 L"],""],
+["uro","Débit mictionnel normal ?",["20 à 25 ml/s","5 ml/s","50 ml/s","100 ml/s"],""],
+["uro","Qmax pathologique ?",["< 12 ml/s","< 25 ml/s","> 20 ml/s","< 40 ml/s"],""],
+["uro","Forme normale de la courbe de débitmétrie ?",["En cloche","Plate","En dents de scie","Allongée"],"Allongée : détrusor faible, sphincter qui se relâche mal, ou obstacle."],
+["uro","La dysurie :",["Difficulté d'émission par défaut d'expulsion","Plus de mictions","Impossibilité de déclencher la miction","Fuite à l'effort"],""],
+["uro","La rétention urinaire :",["Urgence urologique : impossibilité de déclencher la miction","Fuite permanente","Mictions fréquentes","Douleur urétrale"],""],
+["uro","La pollakiurie :",["Plus de mictions sans plus de volume","Une fuite d'urine","Une miction difficile","Une absence de miction"],"Ce n'est pas une incontinence."],
+["uro","La caroncule :",["Petite tumeur bénigne du méat urinaire","Un calcul","Une infection","Un kyste ovarien"],""],
+["uro","Pourquoi le diabète aggrave-t-il l'IU ?",["Surtout par la neuropathie, et plus d'infections urinaires","Par l'obésité seule","Par les rapports","Aucun lien"],""],
+["uro","Constipation et IU :",["Toujours la traiter : « un accouchement par jour »","Sans lien","Elle protège","À traiter après la rééducation"],""],
+["uro","Temps de régénération d'une racine nerveuse ?",["Environ 2 ans","2 semaines","6 mois","Jamais"],""],
+["reeduc","Composition d'un muscle ?",["80 % eau, 17 % protéines, 1 % glycogène","50 % eau, 50 % protéines","17 % eau, 80 % protéines","90 % graisse"],""],
+["reeduc","Les 4 propriétés du muscle ?",["Excitabilité, contractilité, tonicité, élasticité","Force, vitesse, volume, couleur","Endurance, souplesse, poids, taille","Aérobie, anaérobie, lisse, strié"],""],
+["reeduc","Fibres de type I :",["Lentes, toniques, peu fatigables, aérobies","Rapides, phasiques, anaérobies","Intermédiaires","Lisses"],""],
+["reeduc","Fibres de type II b :",["Rapides, phasiques, épaisses, fatigables, anaérobies","Lentes, toniques","Intermédiaires","Conjonctives"],""],
+["reeduc","Composition du périnée ?",["80 % tissu conjonctif, 20 % fibres striées","20 % conjonctif, 80 % fibres striées","100 % fibres lisses","Moitié-moitié"],""],
+["reeduc","Parmi les fibres striées du périnée :",["80 % de type I, 20 % de type II","20 % de type I, 80 % de type II","100 % de type II","Moitié-moitié"],""],
+["reeduc","Conséquence de cette composition :",["La rééducation ne fera pas remonter une cystocèle stade 2 : le dire dès le départ","Tout périnée peut devenir excellent","Le conjonctif se muscle","Il faut de la musculation lourde"],""],
+["reeduc","Les 4 paramètres d'un programme ?",["Fréquence, intensité, rapport travail/repos, durée","Poids, taille, âge, sexe","Vitesse, angle, force, volume","Respiration, posture, sonde, écran"],""],
+["reeduc","Programme « force » :",["Haute fréquence, intensité maximale, ¼, 20 min","Basse fréquence, intensité moyenne, ½, 30 min","Sans repos","1 h"],""],
+["reeduc","Programme « résistance » :",["Basse fréquence, intensité moyenne, ½ ou ¼, 30 min","Haute, maximale, ¼, 20 min","Sans repos, 5 min","Intensité nulle"],"Ex. 5 s de travail, 10 s de repos."],
+["reeduc","Part de fibres de type I dans les abdominaux ?",["63 %","4 %","33 %","100 %"],"33 % II a, 4 % II b."],
+["reeduc","Le tonus du plancher dépend de :",["La résistance élastique du conjonctif et l'activité au repos des fibres I","Des fibres II seules","Du volume musculaire","Des fessiers"],""],
+["reeduc","Part des coureuses ayant des fuites pendant la course ?",["Environ 40 %","5 %","90 %","Aucune"],"Pad test au marathon de Toulouse."],
+["reeduc","La rééducation est plus efficace sur :",["L'IU d'effort que sur l'urgenturie","L'urgenturie que sur l'IUE","Le prolapsus stade 4","L'énurésie seule"],""],
+["reeduc","Dès quel âge un enfant peut-il travailler son périnée ?",["7 ans","12 ans","2 ans","18 ans"],""],
+["reeduc","La masse musculaire progresse jusqu'à environ :",["40 ans","20 ans","60 ans","Toute la vie"],"Vers 70 ans, travailler presque tous les jours."],
+["reeduc","La rééducation périnéale est surtout pratiquée…",["En France (très franco-française)","Aux États-Unis","Au Royaume-Uni","Partout pareil"],"Les anglo-saxons utilisent davantage les pessaires."],
+["meth","Méthode contre-indiquée dans le vaginisme ?",["Électrique (sonde)","Respiratoire","Posturale","Manuelle externe"],""],
+["meth","Seule méthode permettant l'électrostimulation ?",["Électrique","Posturale","Respiratoire","Manuelle"],""],
+["meth","Le biofeedback :",["La patiente contracte, la sonde affiche la contraction à l'écran","La sonde fait contracter le périnée","Méthode sans matériel","Méthode posturale"],""],
+["meth","Méthode de la bûche :",["Créée par une sage-femme marseillaise, validée au CHU de Nîmes","Créée par un kiné espagnol","Créée par Dominique Trinh Dinh","Synonyme de Winner Flow"],""],
+["meth","Origine de l'hypopressif ?",["Espagnole","Française","Anglaise","Brésilienne"],""],
+["meth","Winner Flow :",["Embout buccal réglable de 1 à 9, créé par un kiné français","Sonde vaginale","Bûche","Ballon"],"Environ 300 €, utilisable en autonomie."],
+["meth","Qui a créé la CMP ?",["Dominique Trinh Dinh, sage-femme, années 1990","Un kiné espagnol","Dr Geoffray","Kamina"],""],
+["meth","CMP signifie :",["Connaissance et maîtrise du périnée","Contrôle musculaire pelvien","Contraction maximale périnéale","Correction manuelle posturale"],""],
+["meth","Images utilisées en CMP ?",["Pont-levis, vague, portes du supermarché, fleur","Ascenseur, escalier","Chiffres","Couleurs"],""],
+["meth","L'inversion de commande :",["La patiente pousse au lieu de serrer","Elle serre au lieu de pousser","Elle croise les jambes","Elle respire en haut"],"Fréquente : elle abîme alors son périnée."],
+["meth","Étude du Dr Geoffray (~700 patientes) :",["Posturales meilleures que l'électrique isolé en post-natal","Électrique meilleure","Pas de différence","Respiratoire meilleure"],""],
+["meth","Méthode très efficace pour diastasis, prolapsus et hommes ?",["Respiratoires","Électriques","Manuelles internes","Aucune"],""],
+["meth","Méthodes privilégiées par les sages-femmes ?",["Manuelles et posturales","Électriques","Chirurgicales","Médicamenteuses"],""],
+["meth","Variante postérieure (OS) ou antérieure (OP) ?",["L'OS distend beaucoup plus le périnée","L'OP distend plus","Identique","L'OS protège"],""],
+["meth","Contraception progestative (DIU hormonal type Mirena) :",["Effet « ramollissant », moins bonne réponse musculaire","Renforce le périnée","Sans effet","Contre-indique la rééducation"],"Sans pour autant faire retirer le DIU."],
+["meth","Étage du nerf hypogastrique ?",["Dorso-lombaire D10–L2","Sacré S2–S4","Cervical","L5"],"Pelvien et pudendal : sacrés S2–S4 ; une sacralgie pèse davantage."],
+["meth","Exercice 1, contractions lentes :",["Serrer 5 s, relâcher 10 s, dans 5 positions de pieds, 4 fois chacune","Serrer 4 s, relâcher 4 s","Apnée 8 s","Ballon au plafond"],""],
+["meth","Contractions rapides :",["Serrer 4 s, relâcher 4 s, 4 séries","5 s / 10 s","1 s / 1 min","Apnée 13 s"],""],
+["meth","Hypopressif debout : apnée ?",["Commencer à 8 s, viser 13 s, 3 fois","30 s","1 min","2 s"],""],
+["meth","Hypopressif à éviter en cas de :",["BPCO ou HTA","Diabète","Post-partum","Ménopause"],""],
+["meth","Position de pieds « tortue » : quel faisceau ?",["Surtout le pubo-rectal","L'ilio-coccygien","Le psoas","Le piriforme"],"Le bassin s'ouvre vers l'arrière."],
+["meth","La rotation avec ballon travaille :",["Les abdominaux transverses","Les grands droits","Les adducteurs","Les fibres lentes"],""],
+["meth","Course à pied, conseil ?",["Serrer le périnée à chaque expiration","À chaque inspiration","Ne jamais serrer","Bloquer la respiration"],"L'expiration est plus longue : le périnée est protégé plus souvent."],
+["meth","10 séances à 2 par semaine = ?",["5 semaines de disponibilité","10 semaines","2 semaines","20 semaines"],""],
+["meth","Polynésie : la rééducation postnatale doit commencer…",["Avant 10 semaines","Après 6 mois","Avant l'accouchement","Après 1 an"],""],
+["meth","Se tester soi-même le périnée :",["Impossible : la main est « prévenue » par le cerveau","Recommandé","Facile","Obligatoire"],""],
+["meth","Aider une patiente qui n'arrive pas à contracter :",["Passer par l'expiration : en soufflant, remonter le périnée","Pousser fort","Serrer les fessiers","Retenir son souffle"],""],
+["meth","Trois exercices à transmettre à toute patiente ?",["Contractions lentes, rapides, hypopressif","Ballon, bûche, enjambement","Abdos, squats, pompes","Course, vélo, natation"],"Ils suffisent à travailler tout le périnée."],
+["meth","Selon l'intervenante, les trampolinistes…",["Ont toutes des fuites","Ont un périnée parfait","N'ont jamais de prolapsus","Accouchent vite"],"Déconseillé après un accouchement."],
+["meth","Vélo et périnée :",["La selle fine comprime le périnée","Protège le périnée","Sans effet","Renforce"],""],
+["meth","Points d'épisiotomie trop serrés : courrier pour les retirer vers…",["J7","J1","J30","J3"],""]
+];
+// [thème, affirmation, vrai?, explication]
+const V=[
+["iu","Boire moins réduit les fuites dans l'urgenturie.",0,"Non : il faut continuer à boire."],
+["def","L'incontinence urinaire est une maladie de la femme âgée.",0,"5 à 11 % des filles de 5 à 14 ans sont concernées."],
+["pro","Toutes les femmes avec prolapsus ressentent une boule vaginale.",1,"100 % : posez la question."],
+["pro","La majorité des femmes avec prolapsus ont une dyspareunie.",0,"Seulement 10 %."],
+["pro","Prolapsus et béance vulvaire vont toujours ensemble.",0,"Pas forcément."],
+["ana","Le périnée s'insère sur un os.",0,"Sur un muscle : l'obturateur interne."],
+["ana","La constipation peut à elle seule provoquer un rectocèle important.",1,""],
+["ana","Un utérus rétroversé doit être corrigé.",0,"C'est une variante qu'on respecte."],
+["ana","Le nerf pudendal est accessible au TV au niveau de l'épine sciatique.",1,""],
+["dou","Dans la pudendalgie, les rapports restent possibles.",1,"Pas de dyspareunie."],
+["dou","La pudendalgie est soulagée par la position assise.",0,"Elle est aggravée en position assise."],
+["dou","La douleur pudendale se projette vers le pubis.",1,"Le nerf est en arrière, mais la douleur irradie en avant."],
+["dou","Un traumatisme sexuel dans l'enfance donne forcément un vaginisme primaire.",0,"Si les rapports ont ensuite été normaux, le vaginisme est secondaire."],
+["dou","Une « douleur pelvienne » peut n'être qu'une mycose.",1,""],
+["pos","La posture s'observe avec les chaussures.",0,"Pieds nus."],
+["pos","Il faut arrêter les abdominaux en cas d'incontinence.",0,"Bien faits, périnée serré, ils sont indispensables."],
+["pos","À l'expiration, le périnée remonte avec le diaphragme.",1,""],
+["pos","Un bassin un peu hyperlaxe vaut mieux qu'un bassin bloqué.",1,""],
+["exa","Un testing à 0 signifie un périnée nul.",0,"Beaucoup ne savent simplement pas où il est."],
+["exa","Un testing excellent exclut une incontinence.",0,"En cas d'urgenturie, c'est le cerveau qui commande."],
+["exa","Un utérus mobile 1 mois après l'accouchement est normal.",1,"À 3 mois, il doit être tenu."],
+["exa","On peut tester son propre périnée à travers les vêtements.",0,"La main est « prévenue » par le cerveau."],
+["pro","En POP-Q, le repère zéro est la vulve.",0,"C'est l'hymen."],
+["pro","Cystocèle, hystéroptose et rectocèle descendent indépendamment.",1,"Ex. C0 H1 R4."],
+["pro","Un utérus à −5 et un utérus à −1 sont tous deux H1.",1,"Le stade 1 est large (−8 à −1)."],
+["comp","Les examens complémentaires sont obligatoires avant la rééducation.",0,"Ni indispensables ni obligatoires."],
+["comp","Le calendrier mictionnel se tient sur 3 jours, consécutifs ou non.",1,""],
+["comp","Le bilan urodynamique est réalisable par la sage-femme.",0,"En service d'urologie."],
+["trt","Il existe un médicament pour l'IU d'effort pure.",0,""],
+["trt","La bandelette sous-urétrale traite l'urgenturie.",0,"Elle traite l'IU d'effort."],
+["trt","La bandelette se pose sans anesthésie générale.",1,"La patiente tousse pour régler la tension."],
+["trt","Un pessaire anneau convient pour une hystéroptose.",0,"L'utérus passe au travers."],
+["trt","En France, la sage-femme peut prescrire et poser un pessaire en autonomie.",1,"Et ils sont remboursés."],
+["trt","Le pessaire donut est souple et apprécié.",0,"Dur et peu apprécié."],
+["trt","La neuromodulation sacrée impose des injections répétées.",0,"Une fois posée, aucun geste répété (contrairement au Botox)."],
+["trt","La rééducation est le traitement de 1re intention du prolapsus stade 4.",0,"Première intention sauf au stade 4."],
+["uro","Se lever une fois par nuit pour uriner est toléré.",1,""],
+["uro","Le parasympathique assure la continence.",0,"Parasympathique = vidange ; orthosympathique = continence."],
+["uro","Il faut uriner dès le premier besoin.",0,"Le détrusor perdrait sa compliance."],
+["uro","La pollakiurie est une forme d'incontinence.",0,""],
+["uro","Le prolapsus donne plus souvent une dysurie qu'une incontinence.",1,""],
+["uro","Boire 1 ou 2 litres change beaucoup le nombre de mictions.",0,"La vessie s'adapte grâce à sa compliance."],
+["reeduc","Le tissu conjonctif du périnée se muscle avec la rééducation.",0,"On ne travaille que les 20 % de fibres striées."],
+["reeduc","La rééducation est plus efficace sur l'IU d'effort que sur l'urgenturie.",1,""],
+["reeduc","Les pays anglo-saxons pratiquent beaucoup la rééducation périnéale.",0,"Ils utilisent davantage les pessaires."],
+["meth","La méthode électrique est contre-indiquée dans le vaginisme.",1,""],
+["meth","Les méthodes posturales nécessitent un toucher vaginal.",0,"On vient en pantalon."],
+["meth","L'hypopressif est déconseillé en cas de BPCO ou d'HTA.",1,""],
+["meth","Mieux vaut une rééducation à moitié que pas de rééducation.",0,"Sauter des séances fait perdre les acquis."],
+["meth","La césarienne protège toujours la statique.",0,"Programmée, le corps n'a pas vécu la préparation du travail."],
+["meth","Un début de fuites contemporain d'un événement (retraite) oriente.",1,""],
+["iu","Une IU juste après l'accouchement prédit une IU à 3 mois.",0,""],
+["iu","Le fou rire relève plutôt de l'IU d'effort pure.",0,"Plutôt urgenturie ou IU mixte."],
+["iu","L'éternuement est l'effort le plus violent du corps.",1,""]
+];
+// [thème, recto, verso]
+const C=[
+["def","Définition de la statique pelvienne","L'ensemble des désordres anatomiques et fonctionnels liés à la faiblesse des tissus de soutien des organes pelviens.\n\nFacteurs anatomiques, nerveux, traumatisants, structurels ou psychologiques → troubles urinaires, fonctionnels, sexuels ou sociaux."],
+["def","Épidémiologie : les 3 troubles","IU : 25 à 45 % des femmes ; 5 à 11 % des filles de 5 à 14 ans.\nProlapsus : 41 % des 45–80 ans ; +12 %/an.\nDouleurs chroniques : 17,3 % (2021) ; post-partum à distance : 6 à 12 %."],
+["iu","Définition de l'incontinence urinaire","Miction incomplète et involontaire : une fuite d'urine alors qu'on n'a pas décidé d'uriner."],
+["iu","Les 3 types d'IU","1. Urgenturie\n2. IU d'effort : insuffisance sphinctérienne ou hypermobilité cervico-urétrale\n3. IU mixte"],
+["iu","Mécanisme de l'incontinence","Résistance et tonus urétral incomplets ; hyperpression abdominale et/ou contraction vésicale incompétentes."],
+["iu","Urgenturie : définition et signes","Miction désordonnée et irrépressible par contractions vésicales non inhibées.\nBesoin impérieux, mictions induites (eau qui coule, clé, douche, piscine), réveils nocturnes, fuites fréquentes."],
+["iu","Causes d'IUE par hypermobilité du col","Traumatisme obstétrical ou accidentel, vieillissement, obésité, efforts répétés (sportives), défaut de collagène."],
+["iu","Causes d'IUE par insuffisance sphinctérienne","Altération du sphincter, traumatisme, maladie neurologique. Sphincter ouvert au repos, méat béant."],
+["pro","Les 6 localisations de prolapsus","Cystocèle (vessie) et urétrocèle (urètre) : antérieur\nHystéroptose (utérus)\nRectocèle (rectum) : postérieur\nÉlytrocèle (anses intestinales)\nDôme vaginal (après hystérectomie)"],
+["pro","Signes du prolapsus et fréquences","Boule vaginale 100 %\nPesanteur 80 %\nAnxiété 50 %\nGêne/douleur 30 %, dépression 30 %\nDyspareunie 10 %\nManœuvres < 10 %, béance < 10 %"],
+["pro","Exemples de manœuvres","Appuyer sur la vessie pour la vider ; se lever et se rasseoir pour uriner ; doigts dans le vagin sur un rectocèle ; tenir ses fesses pour la selle."],
+["pro","Facteurs de risque du prolapsus","Génétiques et ethniques ; grossesses et accouchements ; chirurgies pelviennes ; pathologies neuromusculaires et du collagène ; tabac, toux, maladies respiratoires ; obésité ; activité physique ; âge et ménopause."],
+["pro","POP-Q simplifiée","Repère 0 = hymen ; vagin ≈ 8 cm.\nStade 0 : C et R < −3, col < −8\nStade 1 : −3 à −1 (col −8 à −1)\nStade 2 : −1 à +1\nStade 3 : > +1\nStade 4 : éversion totale (> +8)"],
+["ana","Ligaments de l'utérus","Ligament large ; ligaments utéro-sacrés ; ligaments ronds ; paramètre et paracervix (ligament cardinal de Mackenrodt)."],
+["ana","Fascias à connaître","Fascia obturateur ; fascia inférieur du diaphragme uro-génital (membrane périnéale) ; fascia entre utérus et sacrum ; lame profonde du fascia superficiel du périnée."],
+["ana","La vessie","Derrière la symphyse. Détrusor : fibres lisses en 3 couches (plexiforme, circulaire moyenne, longitudinale externe). Épithélium sensitif. Trigone où s'abouchent les uretères. Urètre 2,5 à 4,5 cm."],
+["ana","Le rectum","Ampoule rectale + canal anal ; double sphincter ; angle ano-rectal de 90°."],
+["ana","Nerf pudendal","Le plus important. Passe à l'épine sciatique (accessible au TV). Lésé par chute importante ou accouchement traumatique."],
+["dou","Origines des douleurs pelviennes","Organique : aux rapports et au toucher\nNerveuse : positionnelle\nMusculaire : transfixiante, crampoïde\nVasculaire : battante\nDigestive : diffuse\nPsychologique : rapports impossibles\nDermatose : prurit et gêne"],
+["dou","3 questions face à une douleur","Caractère (événement déclencheur ?)\nLocalisation (fond du vagin, entrée, côtés ?)\nCirconstances (assise, debout, couchée, nuit, jour ?)"],
+["dou","Signes de la pudendalgie","Insidieuse, irradie vers pubis et vulve ; aggravée assise ; unilatérale en général ; intolérance au contact (culotte) ; brûlure, torsion, engourdissement ; pire le soir et après la selle.\nPas de dyspareunie, pas d'incontinence ; hypersensibilité au remplissage ; TV douloureux aux épines sciatiques."],
+["dou","Vaginisme primaire / secondaire","Primaire : a toujours existé ; anxiété de pénétration (réflexe, éducation, culture).\nSecondaire : rapports d'abord normaux ; traumatisme sexuel, organique ou gynéco-obstétrical, endométriose."],
+["pos","Les 4 attitudes","Contrainte : travail, poids, grossesse, fatigue, douleur\nNaturelle : génétique\nCongénitale : pathologie de l'enfance\nAdaptée : compensation"],
+["pos","Schéma de Kamina","Forces permanentes (intestins, cœur, surtout diaphragme) compensées par la sangle abdominale ; la pesanteur tire vers le bas.\n3 éléments compétents : colonne, paroi abdominale, périnée. Sinon le périnée porte tout."],
+["pos","Synchronisme abdomino-périnéo-diaphragmatique","Le périnée suit le diaphragme : il remonte à l'expiration.\n3 diaphragmes : haut du tronc, respiratoire, pelvien."],
+["pos","Resserrer un bassin","Écharpe type rebozo tenue par deux personnes : serrer puis relâcher doucement.\nOu patiente sur le côté, une main de chaque côté, appui fort."],
+["exa","Les 3 faisceaux du diaphragme pelvien","Pubo-coccygien (pubo-viscéral) : continence, le plus fin\nPubo-rectal : double rôle, plus épais\nIlio-coccygien : maintien, « trampoline », le plus large"],
+["exa","Testing classique (0 à 5)","0 rien\n1 traces, 1 s, 1 fois\n2 sans résistance, < 5 s, 2 fois\n3 bien perçue sans résistance, 5 s, 3 fois\n4 résistance légère, 5 s, 5 fois\n5 forte résistance, 5 s, > 5 fois"],
+["exa","TV de statique en 9 étapes","1 Tonicité au repos\n2 Intégrité\n3 Insertions\n4 Contraction\n5 Urètre\n6 Vessie\n7 Utérus\n8 Culs-de-sac\n9 Rectocèle"],
+["exa","Manœuvre de Bonney","Deux doigts de part et d'autre de l'urètre remontent le col vésical ; la patiente tousse. Pas de fuite = un soutien sous-urétral (bandelette, pessaire) corrigerait l'IU."],
+["exa","Grille de l'intervenante","Statique pelvienne /16\nQualité musculaire /15\nQualité de vie /5\nMaîtrise /14\nTotal /50 ÷ 10 = /5"],
+["exa","Muscles autour du périnée","Obturateur interne (insertion du périnée)\nPsoas-iliaque\nPiriforme, le « muscle cauchemar »\nFessiers\nAdducteurs, pectiné, obturateur externe (compensations)"],
+["comp","Examens accessibles à la sage-femme","Pad test, calendrier mictionnel (3 jours), échographie du résidu post-mictionnel."],
+["comp","Bilan urodynamique","En urologie, ≈ 1 h. Débitmétrie + résidu, cystomanométrie, sphinctérométrie.\nIndications : avant chirurgie, IU complexe, troubles neurologiques. Dit si la défaillance vient de la vessie ou du sphincter."],
+["comp","Défécographie","≈ 250 ml de baryte, images pendant la poussée. Rectocèle, élytrocèle, prolapsus rectal, périnée descendant. Référence pour dyschésie et constipation terminale."],
+["comp","ENMG","Conductions nerveuses et muscles (périnée superficiel et profond). Très désagréable mais déterminant dans les douleurs périnéales."],
+["trt","Les 4 rééducations","Électrique (stimulation, biofeedback)\nManuelle (CMP)\nPosturale (eutonie, bûche)\nRespiratoire (hypopressif, Winner Flow)"],
+["trt","Anticholinergiques","Oxybutynine (Ditropan), chlorure de trospium (Céris), solifénacine (Vésicare), fésotérodine (Toviaz). Inhibent le détrusor ; effets secondaires, mauvaise adhésion."],
+["trt","Chirurgies de la statique","TVT / TOT (bandelettes sous-urétrales)\nBurch (colposuspension)\nPromontofixation\nColpopexie sacrée\nHystérectomie ± annexectomie"],
+["trt","Les 3 pessaires","Anneau : cystocèle, soutènement (jamais l'hystéroptose)\nDonut : tout prolapsus, soutènement + remplissage, dur\nCube : tout prolapsus, remplissage, souple"],
+["trt","Indications du pessaire","Prolapsus peu ou pas symptomatiques ; gênes vulvaires ; certaines douleurs pelviennes ; sportive qui fuit à l'effort ; rééducation difficile d'accès (îles)."],
+["trt","Sphincter artificiel","Sphincter qui ne fonctionne plus du tout, vessie normale. Manchon gonflable autour de l'urètre, pompe dans la grande lèvre, réservoir. « Jeune » = état neuro et psychique, pas l'âge."],
+["uro","Miction normale","Volontaire, rapide, complète, sans effort. ≈ 6 par jour (6 à 8 admis), 30 s à 1 min, sans nycturie (1 lever toléré)."],
+["uro","La continence","Stockage plusieurs heures ; jusqu'à 500 ml (350–400) ; pression vésicale basse ; sphincter fermé."],
+["uro","Centres spinaux","Orthosympathique D10–L2 : continence\nParasympathique S2–S4 : vidange\nSomatique S2–S4 : sphincter strié via le pudendal"],
+["uro","Centres cérébraux","Cortex frontal : contrôle volontaire\nLimbique : émotions, contexte\nProtubérantiel : synergie vésico-sphinctérienne\nDiencéphaliques : relais"],
+["uro","Les 3 besoins","B1 ≈ 50 % (150 à 300 ml)\nB2 ≈ 75 %, peut être différé\nB3 ≈ 90 %, il faut y aller\nBesoin imminent : le pudendal entre en jeu"],
+["uro","Courbe de débitmétrie","En cloche. Volume ≈ 250 ml ; débit 20 à 25 ml/s ; Qmax < 12 ml/s pathologique ; résidu ≈ 0 (≤ 10 % de la capacité)."],
+["uro","Pathologies aggravantes de l'IU","Anatomies particulières ; diabète (neuropathie) ; maladies neurologiques ; constipation ; psychotropes et antidépresseurs ; déficit en collagène."],
+["reeduc","Types de fibres","Type I : lentes, toniques, aérobies\nType II a : rapides, intermédiaires\nType II b : rapides, phasiques, anaérobies"],
+["reeduc","Composition du périnée","80 % tissu conjonctif, 20 % fibres striées (dont 80 % type I, 20 % type II). Un hamac, pas un plancher."],
+["reeduc","Rééducation : pour qui ?","Dysuriques, accouchées, femmes âgées, enfants, hommes. Aussi : jeunes filles, sportives."],
+["reeduc","Rééducation : comment ?","Contracter un muscle ; régulariser la respiration ; corriger un défaut thoraco-abdominal ; harmoniser le travail musculaire."],
+["meth","Les exercices de base","1 Contractions lentes (5 s / 10 s)\n2 Contractions rapides (4 s / 4 s)\n3 Hypopressif debout\n4 Rotation avec ballon\n5 Ballon au plafond\n6 Enjamber un obstacle\n7 S'asseoir et se relever périnée serré"],
+["meth","Interrogatoire en 5 temps","1 Entendre la demande\n2 Faire préciser chaque mot vague\n3 Comparer à la normale\n4 Chercher ce qui a changé\n5 Rassurer quand c'est gérable"],
+["meth","Sentir un périnée habillé","Allongée genoux pliés, prévenir ; main à plat sous les fesses ; doigts de part et d'autre de la pointe du coccyx ; poser sans appuyer ; « on serre 1-2-3-4-5, on relâche »."]
+];
+// associations
+const M=[
+{n:"Prolapsus et organe",p:[["Cystocèle","Vessie"],["Urétrocèle","Urètre"],["Hystéroptose","Utérus"],["Rectocèle","Rectum"],["Élytrocèle","Anses intestinales"],["Prolapsus du dôme","Fond vaginal après hystérectomie"]]},
+{n:"Type de douleur et origine",p:[["Battante","Vasculaire"],["Transfixiante, crampoïde","Musculaire"],["Positionnelle","Nerveuse"],["Diffuse","Digestive"],["Prurit et gêne","Dermatose"],["Rapports impossibles","Psychologique"],["Aux rapports et au toucher","Organique"]]},
+{n:"Faisceau et rôle",p:[["Pubo-coccygien","Continence, le plus fin"],["Pubo-rectal","Double rôle, plus épais"],["Ilio-coccygien","Trampoline, le plus large"],["Obturateur interne","Insertion du périnée"],["Piriforme","Muscle cauchemar"]]},
+{n:"Médicament et classe",p:[["Oxybutynine (Ditropan)","Anticholinergique"],["Desmopressine (Minirin)","Antidiurétique"],["Tamsulosine","Sympatholytique"],["Gabapentine","Antiépileptique"],["Œstrogènes","Traitement hormonal"],["Toxine botulique","Effet 3 à 6 mois"],["Bulkamid","Comblement péri-urétral"]]},
+{n:"Examen et apport",p:[["Pad test","Quantité d'urine perdue"],["Calendrier mictionnel","Rythme, capacité vésicale"],["Échographie","Résidu post-mictionnel"],["Bilan urodynamique","Fonctionnement vésico-sphinctérien"],["Manométrie ano-rectale","Pressions anales et rectales"],["Défécographie","Angle ano-rectal à la poussée"],["ENMG","Conductions nerveuses"]]},
+{n:"Centre nerveux et rôle",p:[["Cortex frontal","Contrôle volontaire"],["Centre limbique","Émotions, contexte"],["Centre protubérantiel","Synergie vésico-sphinctérienne"],["Diencéphale","Relais"],["Orthosympathique D10–L2","Continence"],["Parasympathique S2–S4","Vidange"],["Somatique S2–S4","Sphincter strié"]]},
+{n:"Traitement et principe",p:[["TOT","Par les trous obturateurs"],["TVT","Derrière la symphyse"],["Promontofixation","Prothèses fixées au promontoire"],["Sphincter artificiel","Pompe dans la grande lèvre"],["Neuromodulation","Pacemaker en S3"],["Pessaire anneau","Soutènement d'une cystocèle"],["Pessaire cube","Remplissage"]]},
+{n:"Fibres et programmes",p:[["Type I","Lentes, toniques, aérobies"],["Type II a","Rapides, intermédiaires"],["Type II b","Rapides, phasiques, anaérobies"],["Programme force","Haute fréquence, max, 20 min"],["Programme résistance","Basse fréquence, 30 min"]]},
+{n:"Méthode et signe distinctif",p:[["Bûche","Sage-femme marseillaise, CHU de Nîmes"],["Hypopressif","Origine espagnole, poumons vides"],["Winner Flow","Embout réglable de 1 à 9"],["CMP","Dominique Trinh Dinh, images"],["Biofeedback","Contraction affichée à l'écran"],["Électrostimulation","La sonde fait contracter"]]},
+{n:"Exercice et cible",p:[["Contractions lentes","Fibres type I"],["Contractions rapides","Fibres type II"],["Hypopressif debout","Fibres toniques"],["Rotation avec ballon","Abdominaux transverses"],["Ballon au plafond","Grands droits"],["Enjamber un obstacle","Adducteurs, fessiers"]]},
+{n:"Attitude et signification",p:[["Contrainte","Travail, poids, grossesse, fatigue"],["Naturelle","Génétique"],["Congénitale","Pathologie de l'enfance"],["Adaptée","Compensation d'une douleur"]]},
+{n:"Trouble et définition",p:[["Dysurie","Défaut d'expulsion"],["Rétention","Impossible de déclencher la miction"],["Pollakiurie","Plus de mictions, même volume"],["Urgenturie","Contractions vésicales non inhibées"],["IU d'effort","Fuite à la toux, au saut"],["Fausse incontinence","Le B3 ignoré, le sphincter cède"]]},
+{n:"Chiffre et donnée",p:[["2,5 à 4,5 cm","Longueur de l'urètre"],["90°","Angle ano-rectal"],["8 cm","Longueur du vagin"],["500 ml","Capacité vésicale maximale"],["20 à 25 ml/s","Débit mictionnel normal"],["250 ml","Volume par miction"],["0,5 cm","Dépression symphysaire normale"],["2 ans","Régénération d'une racine nerveuse"]]}
+];
+// remettre en ordre
+const O=[
+{n:"De l'avant vers l'arrière du pelvis",i:["Symphyse pubienne","Vessie","Utérus","Rectum","Coccyx"]},
+{n:"TV de statique, étape par étape",i:["Tonicité au repos","Intégrité de la paroi","Insertions (arcs tendineux)","Contraction (testing)","Urètre","Vessie","Utérus","Culs-de-sac","Rectocèle"]},
+{n:"Les sensations de besoin",i:["Premier besoin (B1)","Deuxième besoin (B2)","Troisième besoin (B3)","Besoin imminent","Douleur urétrale"]},
+{n:"Méthode d'interrogatoire",i:["Entendre la demande","Préciser chaque mot vague","Comparer à la normale","Chercher ce qui a changé","Rassurer"]},
+{n:"Sentir un périnée à travers les vêtements",i:["Patiente allongée, genoux pliés, la prévenir","Main à plat sous les fesses","Doigts de part et d'autre de la pointe du coccyx","Poser sans appuyer","« On serre, 1 à 5, on relâche »"]},
+{n:"Col utérin en POP-Q, du stade 0 au stade 4",i:["Moins de −8 cm","De −8 à −1 cm","De −1 à +1 cm","Au-delà de +1 cm","Éversion totale (> +8)"]},
+{n:"Testing, de 0 à 5",i:["Rien","Traces, 1 s","Sans résistance, moins de 5 s","Bien perçue, 5 s, 3 fois","Résistance légère, 5 fois","Forte résistance, plus de 5 fois"]},
+{n:"Hypopressif debout",i:["Sur les talons, inspirer","Souffler tout l'air","Poumons vides, reposer les pieds","Bloquer et rentrer le ventre","Tenir puis relâcher"]},
+{n:"Ce qu'elle contracte quand on dit « serrez »",i:["Les fessiers","Les adducteurs","Enfin le périnée"]}
+];
+// trieurs
+const T=[
+{n:"Quel type d'IU ?",c:["Urgenturie","IU d'effort","IU mixte"],i:[["Fuite en entendant l'eau couler",0],["Fuite en éternuant",1],["Réveillée 3 fois par nuit par le besoin",0],["Fuite en courant",1],["Fuite en portant des charges",1],["Fuite en mettant la clé dans la serrure",0],["Énurésie dans l'enfance",0],["Fuites à la toux et besoins impérieux",2],["Fuite au saut à la corde",1],["Fuite en lavant la salade",0],["Fuite au lever et sous la douche",2],["Fuite en entrant dans la piscine",0]]},
+{n:"Quel prolapsus ?",c:["Cystocèle","Hystéroptose","Rectocèle"],i:[["Mictions en deux temps",0],["« Quelque chose de dur qui descend »",1],["Constipation, doigts dans le vagin",2],["Paroi antérieure lisse qui bombe",0],["Le col sort en premier",1],["Paroi postérieure qui bombe",2],["Infections urinaires à répétition",0],["« Entorse de l'utérus »",1],["Angle de 90° perdu",2],["Pessaire anneau interdit",1],["Très peu de solutions thérapeutiques",2],["Pessaire anneau indiqué",0]]},
+{n:"Accessible à la sage-femme ?",c:["Oui","Non"],i:[["Pad test",0],["Calendrier mictionnel",0],["Échographie du résidu",0],["Bilan urodynamique",1],["Manométrie ano-rectale",1],["Défécographie",1],["ENMG",1],["Poser un pessaire (France)",0],["Rééducation postnatale",0]]},
+{n:"Pudendalgie ou vaginisme ?",c:["Pudendalgie","Vaginisme"],i:[["Aggravée en position assise",0],["Hypercontraction vestibulaire inconsciente",1],["Rapports impossibles",1],["Pas de dyspareunie",0],["Douleur aux épines sciatiques",0],["« Zone interdite » répété dans l'enfance",1],["Pire le soir et après la selle",0],["Canal d'Alcock",0],["Endométriose, cause croissante",1],["Culotte insupportable",0]]},
+{n:"Quel système nerveux ?",c:["Parasympathique","Orthosympathique","Somatique"],i:[["Vidange",0],["Continence",1],["Étage D10–L2",1],["Nerf pudendal",2],["Contraction du détrusor",0],["Relaxation du détrusor",1],["Sphincter strié",2],["Nerf pelvien",0],["Nerf hypogastrique",1]]},
+{n:"Quelle famille de méthodes ?",c:["Électrique","Posturale","Respiratoire","Manuelle"],i:[["Biofeedback",0],["Bûche",1],["Hypopressif",2],["CMP",3],["Winner Flow",2],["Ballon serré entre les genoux",1],["Image du pont-levis",3],["Contre-indiquée dans le vaginisme",0],["Idéale pour diastasis et hommes",2],["Seule à permettre l'électrostimulation",0],["Pantalon gardé, doigts à l'extérieur",3],["Validée au CHU de Nîmes",1]]}
+];
+
+const TABS=[["quiz","Quiz"],["vf","Vrai ou faux"],["cards","Flashcards"],["match","Associer"],["order","Ordonner"],["sort","Trier"],["err","Mes erreurs"],["prog","Progrès"]];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let S={q:{},v:{},c:{},best:0,streak:0,theme:"all",tab:"quiz"};
+const KEY="statpelv1";
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const load=d=>{try{const x=d&&d.q?d:JSON.parse(localStorage.getItem(KEY)||"null");if(x)S=Object.assign(S,x)}catch(e){}};
+const app=$("#app");
+let G={};
+
+function mark(kind,id,ok){const r=S[kind][id]||[0,0];r[ok?0:1]++;r[2]=ok?1:0;S[kind][id]=r;S.streak=ok?S.streak+1:0;save();head()}
+const known=(kind,id)=>{const r=S[kind][id];return r&&r[2]===1};
+const errs=()=>[...Q.map((x,i)=>["q",i]).filter(([k,i])=>S.q[i]&&S.q[i][2]===0),...V.map((x,i)=>["v",i]).filter(([k,i])=>S.v[i]&&S.v[i][2]===0)];
+function head(){const n=Q.length+V.length;const k=Q.filter((x,i)=>known("q",i)).length+V.filter((x,i)=>known("v",i)).length;$("#sMast").textContent=Math.round(k/n*100)+" %";$("#sStreak").textContent=S.streak;$("#sErr").textContent=errs().length}
+function tabs(){$("#tabs").innerHTML=TABS.map(([k,l])=>`<button role="tab" id="t-${k}" aria-selected="${S.tab===k}" data-t="${k}">${l}</button>`).join("")}
+const themeSel=()=>`<select id="theme" aria-label="Thème"><option value="all">Tous les thèmes</option>${Object.entries(TH).map(([k,l])=>`<option value="${k}"${S.theme===k?" selected":""}>${l}</option>`).join("")}</select>`;
+const setSel=(arr,cur)=>`<select id="setSel" aria-label="Série">${arr.map((s,i)=>`<option value="${i}"${i===cur?" selected":""}>${esc(s.n)}</option>`).join("")}</select>`;
+const inTheme=(arr)=>arr.map((x,i)=>i).filter(i=>S.theme==="all"||arr[i][0]===S.theme);
+function pickQ(ids,kind,n){const w=i=>{const r=S[kind][i];if(!r)return 1;return r[2]===0?0:2+Math.random()};return ids.map(i=>[i,w(i)+Math.random()*.9]).sort((a,b)=>a[1]-b[1]).slice(0,n).map(x=>x[0])}
+
+function go(t){S.tab=t;save();tabs();({quiz:startQuiz,vf:vfIntro,cards:startCards,match:startMatch,order:startOrder,sort:startSort,err:startErr,prog:showProg})[t]()}
+
+// QUIZ
+function startQuiz(list){const ids=list||pickQ(inTheme(Q),"q",10);G={k:"quiz",ids,i:0,ok:0,miss:[],errMode:!!list};drawQ()}
+function drawQ(){const i=G.ids[G.i],[t,q,a,e]=Q[i];G.order=shuf(a.map((x,j)=>j));G.done=false;
+app.innerHTML=`<div class="bar">${G.errMode?'<span class="meta">Révision des erreurs</span>':themeSel()}<span class="meta">Question ${G.i+1} / ${G.ids.length}</span></div>
+<div class="prog"><i style="width:${G.i/G.ids.length*100}%"></i></div>
+<div class="card"><span class="tag">${TH[t]}</span><p class="q">${esc(q)}</p><div class="opts">${G.order.map(j=>`<button class="opt" data-a="${j}">${esc(a[j])}</button>`).join("")}</div><div id="fb"></div></div>`}
+function answerQ(j){if(G.done)return;G.done=true;const i=G.ids[G.i],[t,q,a,e]=Q[i];const ok=j===0;mark("q",i,ok);if(ok)G.ok++;else G.miss.push(i);
+app.querySelectorAll(".opt").forEach(b=>{b.disabled=true;const k=+b.dataset.a;if(k===0)b.classList.add("ok");else if(k===j)b.classList.add("ko")});
+$("#fb").innerHTML=`<div class="ex"><b class="${ok?"okt":"kot"}">${ok?"Exact.":"Réponse : "+esc(a[0])}</b>${e?" "+esc(e):""}</div><div class="row"><button class="btn" id="next">${G.i+1<G.ids.length?"Suivante":"Voir le score"}</button></div>`;$("#next").focus()}
+function nextQ(){G.i++;if(G.i<G.ids.length)return drawQ();
+app.innerHTML=`<div class="card"><p class="meta">Score de la série</p><div class="big">${G.ok} / ${G.ids.length}</div>${G.miss.length?`<p class="meta" style="margin-top:14px">À revoir :</p><ul class="miss">${G.miss.map(i=>`<li><b>${esc(Q[i][1])}</b><br>${esc(Q[i][2][0])}</li>`).join("")}</ul>`:'<p>Sans faute. Bravo !</p>'}<div class="row"><button class="btn" id="again">Nouvelle série</button>${errs().length?'<button class="btn alt" id="toErr">Revoir mes erreurs</button>':""}</div></div>`}
+
+// VRAI / FAUX
+function vfIntro(){G={k:"vf"};app.innerHTML=`<div class="bar">${themeSel()}<span class="meta">Record : ${S.best}</span></div>
+<div class="card" style="text-align:center"><p class="q">60 secondes, un maximum de bonnes réponses</p><p class="meta">Chaque erreur coûte 3 secondes. Les explications s'affichent à la fin.</p><div class="row" style="justify-content:center"><button class="btn" id="vfGo">Lancer le chrono</button></div></div>`}
+function vfStart(){const ids=shuf(inTheme(V));G={k:"vf",ids,i:0,ok:0,miss:[],end:Date.now()+60000};drawVF();G.tm=setInterval(()=>{const r=Math.max(0,Math.ceil((G.end-Date.now())/1000));const el=$("#tm");if(el)el.textContent=r+" s";if(r<=0)vfEnd()},250)}
+function drawVF(){if(G.i>=G.ids.length){G.ids=G.ids.concat(shuf(G.ids));}const [t,s]=V[G.ids[G.i]];
+app.innerHTML=`<div class="bar"><span class="timer" id="tm">${Math.max(0,Math.ceil((G.end-Date.now())/1000))} s</span><span class="meta">Score : <b>${G.ok}</b></span></div>
+<div class="card"><span class="tag">${TH[t]}</span><p class="q" style="min-height:3.8em">${esc(s)}</p><div class="vf"><button class="t" data-v="1">Vrai</button><button class="f" data-v="0">Faux</button></div></div>`}
+function vfAns(v){const id=G.ids[G.i];const ok=v===V[id][2];mark("v",id,ok);if(ok)G.ok++;else{G.miss.push(id);G.end-=3000}G.i++;drawVF();const c=app.querySelector(".card");c.style.boxShadow=`0 6px 0 var(${ok?"--ok":"--ko"})`;if(!ok)c.classList.add("shake")}
+function vfEnd(){clearInterval(G.tm);if(G.k!=="vf"||G.over)return;G.over=true;const rec=G.ok>S.best;if(rec){S.best=G.ok;save()}const miss=[...new Set(G.miss)];
+app.innerHTML=`<div class="card"><p class="meta">${rec?"Nouveau record !":"Temps écoulé"}</p><div class="big">${G.ok}</div>${miss.length?`<ul class="miss">${miss.map(i=>`<li><b>${esc(V[i][1])}</b> → ${V[i][2]?"Vrai":"Faux"}. ${esc(V[i][3])}</li>`).join("")}</ul>`:""}<div class="row"><button class="btn" id="vfGo">Rejouer</button></div></div>`}
+
+// FLASHCARDS
+function startCards(){const ids=inTheme(C).sort((a,b)=>((S.c[a]||0)-(S.c[b]||0))||Math.random()-.5);G={k:"cards",ids,i:0,flip:false};drawCard()}
+function drawCard(){const n=G.ids.length,m=G.ids.filter(i=>(S.c[i]||0)>=2).length;if(!n){app.innerHTML=`<div class="bar">${themeSel()}</div><p class="empty">Pas de carte pour ce thème.</p>`;return}
+const i=G.ids[G.i%n],[t,f,b]=C[i];
+app.innerHTML=`<div class="bar">${themeSel()}<span class="meta">${m} / ${n} sues · carte ${G.i%n+1}</span></div>
+<div class="card flip" id="flip" tabindex="0" role="button" aria-label="Retourner la carte"><span class="tag" style="align-self:center">${TH[t]}</span>${G.flip?`<div class="back">${esc(b)}</div>`:`<p class="q">${esc(f)}</p><p class="meta" style="margin-top:14px">Récite, puis touche la carte pour vérifier</p>`}</div>
+<div class="row">${G.flip?'<button class="btn alt" data-k="0">À revoir</button><button class="btn" data-k="1">Je savais</button>':'<button class="btn" id="doFlip">Retourner</button>'}</div>`}
+function rateCard(k){const i=G.ids[G.i%G.ids.length];S.c[i]=k?Math.min(3,(S.c[i]||0)+1):0;save();G.i++;G.flip=false;drawCard()}
+
+// ASSOCIER
+function startMatch(si){const s=si??(G.k==="match"?(G.si+1)%M.length:0);const pairs=shuf(M[s].p).slice(0,6);G={k:"match",si:s,pairs,L:shuf(pairs.map((p,i)=>i)),R:shuf(pairs.map((p,i)=>i)),sel:null,done:new Set(),err:0};drawMatch()}
+function drawMatch(){const P=G.pairs;
+app.innerHTML=`<div class="bar">${setSel(M,G.si)}<span class="meta">Erreurs : ${G.err}</span></div>
+<div class="card"><p class="meta" style="margin:0 0 12px">Touche un élément à gauche, puis son partenaire à droite.</p><div class="cols"><div class="opts">${G.L.map(i=>`<button class="opt${G.done.has(i)?" done":""}${G.sel===i?" sel":""}" data-l="${i}" ${G.done.has(i)?"disabled":""}>${esc(P[i][0])}</button>`).join("")}</div><div class="opts">${G.R.map(i=>`<button class="opt${G.done.has(i)?" done":""}" data-r="${i}" ${G.done.has(i)?"disabled":""}>${esc(P[i][1])}</button>`).join("")}</div></div>
+${G.done.size===P.length?`<div class="ex"><b class="okt">Série terminée</b> avec ${G.err} erreur${G.err>1?"s":""}.</div><div class="row"><button class="btn" id="mNext">Série suivante</button><button class="btn alt" id="mAgain">Rejouer</button></div>`:""}</div>`}
+function matchR(r,btn){if(G.sel===null){btn.classList.add("shake");return}if(r===G.sel){G.done.add(r);G.sel=null;drawMatch()}else{G.err++;btn.classList.add("ko","shake");const g=G;setTimeout(()=>{if(G===g)drawMatch()},450)}}
+
+// ORDONNER
+function startOrder(si){const s=si??(G.k==="order"?(G.si+1)%O.length:0);G={k:"order",si:s,pool:shuf(O[s].i.map((x,i)=>i)),got:[],err:0};drawOrder()}
+function drawOrder(){const it=O[G.si].i,end=G.got.length===it.length;
+app.innerHTML=`<div class="bar">${setSel(O,G.si)}<span class="meta" id="oErr">Erreurs : ${G.err}</span></div>
+<div class="card"><p class="meta" style="margin:0 0 12px">Touche les éléments dans le bon ordre.</p><ol class="ans">${G.got.map(i=>`<li>${esc(it[i])}</li>`).join("")}</ol><div class="opts">${G.pool.filter(i=>!G.got.includes(i)).map(i=>`<button class="opt" data-o="${i}">${esc(it[i])}</button>`).join("")}</div>
+${end?`<div class="ex"><b class="okt">Dans l'ordre !</b> ${G.err} erreur${G.err>1?"s":""}.</div><div class="row"><button class="btn" id="oNext">Série suivante</button><button class="btn alt" id="oAgain">Rejouer</button></div>`:""}</div>`}
+function orderTap(i,btn){if(i===G.got.length){G.got.push(i);drawOrder()}else{G.err++;btn.classList.add("ko","shake");setTimeout(()=>btn.classList.remove("ko","shake"),450);$("#oErr").textContent="Erreurs : "+G.err}}
+
+// TRIER
+function startSort(si){const s=si??(G.k==="sort"?(G.si+1)%T.length:0);G={k:"sort",si:s,items:shuf(T[s].i),i:0,ok:0,fb:null};drawSort()}
+function drawSort(){const st=T[G.si];if(G.i>=G.items.length){app.innerHTML=`<div class="bar">${setSel(T,G.si)}</div><div class="card"><p class="meta">Score</p><div class="big">${G.ok} / ${G.items.length}</div><div class="row"><button class="btn" id="sNext">Série suivante</button><button class="btn alt" id="sAgain">Rejouer</button></div></div>`;return}
+const [txt]=G.items[G.i];
+app.innerHTML=`<div class="bar">${setSel(T,G.si)}<span class="meta">${G.i+1} / ${G.items.length} · ${G.ok} juste${G.ok>1?"s":""}</span></div>
+<div class="card"><span class="tag">${esc(st.n)}</span><div class="item">${esc(txt)}</div><div class="cats">${st.c.map((c,k)=>`<button data-c="${k}">${esc(c)}</button>`).join("")}</div><div id="fb"></div></div>`}
+function sortAns(k){if(G.fb)return;const [txt,c]=G.items[G.i];const ok=k===c;if(ok)G.ok++;G.fb=1;S.streak=ok?S.streak+1:0;save();head();
+app.querySelectorAll(".cats button").forEach(b=>{const j=+b.dataset.c;b.disabled=true;if(j===c){b.style.background="var(--okbg)";b.style.borderColor="var(--ok)"}else if(j===k){b.style.background="var(--kobg)";b.style.borderColor="var(--ko)"}});
+const g=G;setTimeout(()=>{if(G!==g)return;G.i++;G.fb=null;drawSort()},ok?600:1300)}
+
+// ERREURS
+function startErr(){const e=errs();if(!e.length){app.innerHTML=`<div class="card empty"><p class="q">Aucune erreur à revoir</p><p>Les questions ratées au quiz et au vrai/faux arrivent ici jusqu'à ce que tu y répondes juste.</p><div class="row" style="justify-content:center"><button class="btn" data-go="quiz">Faire un quiz</button></div></div>`;return}
+const qs=e.filter(x=>x[0]==="q").map(x=>x[1]),vs=e.filter(x=>x[0]==="v").map(x=>x[1]);
+app.innerHTML=`<div class="card"><p class="q">${e.length} question${e.length>1?"s":""} à revoir</p><p class="meta">${qs.length} au quiz, ${vs.length} au vrai/faux.</p><div class="row">${qs.length?'<button class="btn" id="errQ">Revoir le quiz</button>':""}${vs.length?'<button class="btn alt" id="errV">Revoir le vrai/faux</button>':""}</div>${vs.length?`<ul class="miss">${vs.map(i=>`<li><b>${esc(V[i][1])}</b> → ${V[i][2]?"Vrai":"Faux"}. ${esc(V[i][3])}</li>`).join("")}</ul>`:""}</div>`}
+
+// PROGRÈS
+function showProg(){const rows=Object.entries(TH).map(([k,l])=>{const qi=Q.map((x,i)=>i).filter(i=>Q[i][0]===k),vi=V.map((x,i)=>i).filter(i=>V[i][0]===k);const n=qi.length+vi.length,d=qi.filter(i=>known("q",i)).length+vi.filter(i=>known("v",i)).length;return[l,n?Math.round(d/n*100):0,d,n]});
+const cm=C.filter((x,i)=>(S.c[i]||0)>=2).length;
+app.innerHTML=`<div class="card"><p class="q">Ce que tu sais déjà</p><p class="meta" style="margin-top:-8px">Part des questions (quiz + vrai/faux) dont ta dernière réponse était juste.</p><div class="pg">${rows.map(([l,p,d,n])=>`<div class="pr"><span>${esc(l)}</span><div class="m"><i style="width:${p}%"></i></div><b>${p} %</b></div>`).join("")}</div>
+<p class="meta" style="margin-top:18px">Flashcards sues : ${cm} / ${C.length} · Record vrai/faux : ${S.best} · ${Q.length} questions de quiz, ${V.length} affirmations, ${M.length+O.length+T.length} séries d'association, d'ordre et de tri.</p>
+<div class="row"><button class="btn alt" id="reset">Remettre à zéro</button></div><div id="rz"></div></div>`}
+
+document.addEventListener("click",ev=>{const b=ev.target.closest("button,[data-t],#flip");if(!b)return;
+if(b.dataset.t){clearInterval(G.tm);return go(b.dataset.t)}
+if(b.dataset.go)return go(b.dataset.go);
+if(G.k==="quiz"&&b.dataset.a!==undefined)return answerQ(+b.dataset.a);
+if(b.id==="next")return nextQ();
+if(b.id==="again")return startQuiz();
+if(b.id==="toErr")return go("err");
+if(b.id==="vfGo")return vfStart();
+if(G.k==="vf"&&b.dataset.v!==undefined)return vfAns(+b.dataset.v);
+if(b.id==="flip"||b.id==="doFlip"){G.flip=!G.flip;return drawCard()}
+if(G.k==="cards"&&b.dataset.k!==undefined)return rateCard(+b.dataset.k);
+if(b.dataset.l!==undefined){G.sel=+b.dataset.l;return drawMatch()}
+if(b.dataset.r!==undefined)return matchR(+b.dataset.r,b);
+if(b.id==="mNext")return startMatch();if(b.id==="mAgain")return startMatch(G.si);
+if(b.dataset.o!==undefined)return orderTap(+b.dataset.o,b);
+if(b.id==="oNext")return startOrder();if(b.id==="oAgain")return startOrder(G.si);
+if(b.dataset.c!==undefined&&G.k==="sort")return sortAns(+b.dataset.c);
+if(b.id==="sNext")return startSort();if(b.id==="sAgain")return startSort(G.si);
+if(b.id==="errQ")return startQuiz(shuf(errs().filter(x=>x[0]==="q").map(x=>x[1])).slice(0,15));
+if(b.id==="errV"){S.theme="all";const vs=errs().filter(x=>x[0]==="v").map(x=>x[1]);G={k:"vf",ids:shuf(vs),i:0,ok:0,miss:[],end:Date.now()+60000};drawVF();G.tm=setInterval(()=>{const r=Math.max(0,Math.ceil((G.end-Date.now())/1000));const el=$("#tm");if(el)el.textContent=r+" s";if(r<=0)vfEnd()},250);return}
+if(b.id==="reset"){$("#rz").innerHTML='<div class="ex">Effacer toute ta progression ? <div class="row"><button class="btn" id="rzYes">Oui, effacer</button><button class="btn alt" id="rzNo">Annuler</button></div></div>';return}
+if(b.id==="rzYes"){S={q:{},v:{},c:{},best:0,streak:0,theme:"all",tab:"prog"};save();head();return showProg()}
+if(b.id==="rzNo"){$("#rz").innerHTML="";return}
+});
+document.addEventListener("keydown",ev=>{if(ev.target.id==="flip"&&(ev.key==="Enter"||ev.key===" ")){ev.preventDefault();G.flip=!G.flip;drawCard()}});
+document.addEventListener("change",ev=>{if(ev.target.id==="theme"){S.theme=ev.target.value;save();go(S.tab)}if(ev.target.id==="setSel"){const v=+ev.target.value;({match:startMatch,order:startOrder,sort:startSort})[G.k](v)}});
+
+function start(d){load(d);if(!TABS.some(t=>t[0]===S.tab))S.tab="quiz";head();go(S.tab)}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??null);
+}
+</script>
+</body>
+</html>

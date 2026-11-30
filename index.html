@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vahine fa'afānau</title>
+<meta name="theme-color" content="#b0164f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="jeux.js"></script>
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbf8f5,#131417);--card:light-dark(#ffffff,#1c1d22);--ink:light-dark(#1b1b22,#ececf1);
+ --soft:light-dark(#5f606b,#a7a9b4);--line:light-dark(#e8e3dd,#2d2f36);--accent:light-dark(#b0164f,#ff7aa5);
+ --accent-bg:light-dark(#fbe9ef,#2c1820);--ok:light-dark(#17774c,#62d69d);--ko:light-dark(#bf2f28,#ff857d);
+ --t1:light-dark(#b0164f,#ff7aa5);--t2:light-dark(#2b5aa8,#8fb0ff);--t3:light-dark(#8a5a00,#e8b85a);--t4:light-dark(#17774c,#62d69d)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:22px max(4vw,16px) 64px}
+[hidden]{display:none!important}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 20px;margin-bottom:22px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:42px;height:42px;border-radius:12px;background:var(--accent);display:grid;place-items:center;flex:none}
+.logo svg{width:24px;height:24px}
+h1{font-size:clamp(24px,4vw,32px);line-height:1.1;margin:0;letter-spacing:-.01em}
+h2{font-size:20px;margin:30px 0 12px}
+.who{display:flex;align-items:center;gap:10px;color:var(--soft)}
+.who b{color:var(--ink)}
+button,.btn{font:inherit;cursor:pointer}
+.btn{min-height:46px;padding:0 20px;border-radius:23px;border:0;background:var(--accent);color:#fff;font-weight:700}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn.small{min-height:38px;padding:0 14px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+.auth{max-width:420px;margin:6vh auto 0}
+.tabs{display:flex;gap:6px;margin-bottom:18px;background:var(--bg);padding:4px;border-radius:999px}
+.tabs button{flex:1;min-height:40px;border:0;border-radius:999px;background:transparent;color:var(--soft);font-weight:700}
+.tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+label{display:block;font-weight:700;font-size:14px;margin:12px 0 4px}
+input{width:100%;min-height:46px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+input:focus{border-color:var(--accent);outline:none}
+.form .btn{width:100%;margin-top:18px}
+.link{background:none;border:0;color:var(--accent);text-decoration:underline;padding:8px 0;font-size:14px}
+.msg{min-height:1.5em;margin:10px 0 0;font-size:15px}
+.msg.ko{color:var(--ko)}.msg.ok{color:var(--ok)}
+.stats{display:flex;flex-wrap:wrap;gap:12px}
+.stat{flex:1 1 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.stat b{display:block;font-size:clamp(19px,5vw,26px);line-height:1.1;color:var(--accent)}
+.stat span{color:var(--soft);font-size:13px;line-height:1.25;display:block}
+.stat{padding:10px 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.game{display:flex;flex-direction:column;gap:6px;text-align:left;padding:16px 16px 14px;border-radius:14px;border:1px solid var(--line);
+ border-left:5px solid var(--c,var(--accent));background:var(--card);color:var(--ink);text-decoration:none;transition:transform .12s,box-shadow .12s}
+.game:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.08)}
+.game h3{margin:0;font-size:18px;line-height:1.25}
+.game p{margin:0;color:var(--soft);font-size:15px}
+.game .st{margin-top:auto;padding-top:8px;font-size:14px;font-weight:700;color:var(--c,var(--accent))}
+.game .st.new{color:var(--soft);font-weight:400}
+.rank{list-style:none;margin:0;padding:0}
+.rank li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.rank li:last-child{border:0}
+.rank li.me{color:var(--accent);font-weight:700}
+.rank .n{color:var(--soft);width:2ch;display:inline-block}
+.note{color:var(--soft);font-size:14px}
+.setup{border-color:var(--ko)}
+.acces-form{display:flex;gap:8px;flex-wrap:wrap}
+.acces-form input{flex:1 1 220px}
+.acces{list-style:none;margin:14px 0 0;padding:0}
+.acces li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.acces li:last-child{border:0}
+.acces .em{font-weight:700;overflow-wrap:anywhere}
+.acces .in{font-size:14px;color:var(--soft)}
+.acces .in.ok{color:var(--ok)}
+.tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--accent-bg);color:var(--accent);margin-left:6px}
+.setup code{background:var(--bg);padding:2px 6px;border-radius:6px}
+@media (prefers-reduced-motion:reduce){.game{transition:none}.game:hover{transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div class="brand">
+  <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-9.3-9A5.2 5.2 0 0 1 12 6.6 5.2 5.2 0 0 1 21.3 12C19 16.6 12 21 12 21z"/></svg></div>
+  <h1 id="titre">Vahine fa'afānau</h1>
+ </div>
+ <div class="who" id="who" hidden><span>Connecté·e : <b id="pseudo"></b></span><button class="btn ghost small" id="sortir" type="button">Se déconnecter</button></div>
+</header>
+
+<section class="panel setup" id="setup" hidden>
+ <h2 style="margin-top:0">Site pas encore relié à la base de données</h2>
+ <p>Ouvre le fichier <code>config.js</code> et colle l'URL et la clé publique de ton projet Supabase à la place des textes « COLLE_ICI… ». Le guide pas à pas est dans <code>LISEZMOI.md</code>.</p>
+</section>
+
+<section id="ecran-auth" hidden>
+ <div class="panel auth">
+  <div class="tabs" role="tablist">
+   <button type="button" id="t-cx" class="on" role="tab" aria-selected="true">Connexion</button>
+   <button type="button" id="t-ins" role="tab" aria-selected="false">Créer un compte</button>
+  </div>
+  <form class="form" id="f-auth" novalidate>
+   <div id="bloc-pseudo" hidden><label for="i-pseudo">Pseudo (visible dans le classement)</label><input id="i-pseudo" maxlength="30" autocomplete="nickname"></div>
+   <label for="i-mail">E-mail</label><input id="i-mail" type="email" autocomplete="email" required>
+   <label for="i-mdp">Mot de passe</label><input id="i-mdp" type="password" autocomplete="current-password" minlength="6" required>
+   <button class="btn" id="b-auth" type="submit">Se connecter</button>
+   <button class="link" id="b-oubli" type="button">Mot de passe oublié ?</button>
+   <p class="msg" id="m-auth" role="status"></p>
+  </form>
+ </div>
+</section>
+
+<section id="ecran-mdp" hidden>
+ <div class="panel auth">
+  <h2 style="margin-top:0">Nouveau mot de passe</h2>
+  <form class="form" id="f-mdp">
+   <label for="i-mdp2">Choisis un nouveau mot de passe</label><input id="i-mdp2" type="password" autocomplete="new-password" minlength="6" required>
+   <button class="btn" type="submit">Enregistrer</button>
+   <p class="msg" id="m-mdp" role="status"></p>
+  </form>
+ </div>
+</section>
+
+<section id="ecran-jeux" hidden>
+ <div class="stats">
+  <div class="stat"><b id="s-temps">0 min</b><span>de révision au total</span></div>
+  <div class="stat"><b id="s-jeux">0</b><span id="s-jeux-l">jeu commencé</span></div>
+  <div class="stat"><b id="s-der">—</b><span>dernière révision</span></div>
+ </div>
+ <div id="liste"></div>
+ <h2>Classement du temps de révision</h2>
+ <div class="panel"><ol class="rank" id="rank"><li class="note">Chargement…</li></ol>
+ <p class="note" style="margin:10px 0 0">Seuls le pseudo et le temps passé sont visibles des autres. Tes réponses restent privées.</p></div>
+ <div id="admin" hidden>
+  <h2>Gérer les accès</h2>
+  <div class="panel">
+   <p class="note" style="margin:0 0 12px">Seules les adresses de cette liste peuvent créer un compte et se connecter. Ajoute l'adresse, puis envoie le lien du site à la personne : elle choisit son pseudo et son mot de passe dans « Créer un compte ».</p>
+   <form class="acces-form" id="f-acces">
+    <label for="i-acces" style="position:absolute;left:-9999px">Adresse e-mail à autoriser</label>
+    <input id="i-acces" type="email" placeholder="adresse@exemple.com" autocomplete="off" required>
+    <button class="btn" type="submit">Autoriser</button>
+   </form>
+   <p class="msg" id="m-acces" role="status"></p>
+   <ul class="acces" id="l-acces"></ul>
+  </div>
+ </div>
+</section>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id);};
+var cfg=window.HUB_CONFIG||{};
+if(cfg.titre){$("titre").textContent=cfg.titre;document.title=cfg.titre;}
+var JEUX=window.JEUX||[];
+var params=new URLSearchParams(location.search);
+var jeuDemande=params.get("jeu");
+
+if(!cfg.url||/COLLE_ICI/.test(cfg.url+cfg.cle)||!window.supabase){$("setup").hidden=false;return;}
+var sb=window.supabase.createClient(cfg.url,cfg.cle);
+
+var ls={get:function(k){try{return localStorage.getItem(k);}catch(e){return null;}},
+ set:function(k,v){try{localStorage.setItem(k,v);}catch(e){}},
+ del:function(k){try{localStorage.removeItem(k);}catch(e){}},
+ keys:function(){var a=[];try{for(var i=0;i<localStorage.length;i++)a.push(localStorage.key(i));}catch(e){}return a;}};
+
+// Efface les données de jeu locales (changement de compte / déconnexion)
+function viderLocal(){ls.keys().forEach(function(k){if(k.indexOf("sb-")!==0)ls.del(k);});}
+
+function montrer(id){["ecran-auth","ecran-mdp","ecran-jeux"].forEach(function(e){$(e).hidden=(e!==id);});$("who").hidden=(id!=="ecran-jeux");}
+
+// ---------- Connexion / inscription ----------
+var mode="cx";
+function setMode(m){
+ mode=m;$("t-cx").classList.toggle("on",m==="cx");$("t-ins").classList.toggle("on",m==="ins");
+ $("t-cx").setAttribute("aria-selected",m==="cx");$("t-ins").setAttribute("aria-selected",m==="ins");
+ $("bloc-pseudo").hidden=(m!=="ins");$("b-oubli").hidden=(m!=="cx");
+ $("b-auth").textContent=m==="ins"?"Créer mon compte":"Se connecter";
+ $("i-mdp").autocomplete=m==="ins"?"new-password":"current-password";
+ msg("m-auth","");
+}
+$("t-cx").onclick=function(){setMode("cx");};
+$("t-ins").onclick=function(){setMode("ins");};
+function msg(id,t,cls){var m=$(id);m.textContent=t;m.className="msg"+(cls?" "+cls:"");}
+function erreurFr(e){
+ var t=(e&&e.message)||"";
+ if(/acces_refuse|Database error saving new user/i.test(t))return"Cette adresse n'est pas sur la liste des personnes autorisées. Demande à la personne qui gère le site de t'ajouter.";
+ if(/Invalid login/i.test(t))return"E-mail ou mot de passe incorrect.";
+ if(/Email not confirmed/i.test(t))return"Confirme d'abord ton adresse grâce au lien reçu par e-mail.";
+ if(/already registered|already exists/i.test(t))return"Un compte existe déjà avec cet e-mail : connecte-toi.";
+ if(/at least 6|Password should/i.test(t))return"Le mot de passe doit faire au moins 6 caractères.";
+ if(/rate limit|security purposes/i.test(t))return"Trop d'essais d'affilée : patiente une minute puis réessaie.";
+ if(/valid email|invalid format/i.test(t))return"Adresse e-mail invalide.";
+ return"Erreur : "+t;
+}
+var retour=location.origin+location.pathname;
+$("f-auth").addEventListener("submit",async function(ev){
+ ev.preventDefault();
+ var mail=$("i-mail").value.trim(),mdp=$("i-mdp").value,pseudo=$("i-pseudo").value.trim();
+ if(!mail||!mdp){msg("m-auth","Remplis l'e-mail et le mot de passe.","ko");return;}
+ if(mode==="ins"&&!pseudo){msg("m-auth","Choisis un pseudo.","ko");return;}
+ $("b-auth").disabled=true;msg("m-auth","Un instant…");
+ var r=mode==="ins"
+  ?await sb.auth.signUp({email:mail,password:mdp,options:{data:{pseudo:pseudo},emailRedirectTo:retour}})
+  :await sb.auth.signInWithPassword({email:mail,password:mdp});
+ $("b-auth").disabled=false;
+ if(r.error){msg("m-auth",erreurFr(r.error),"ko");return;}
+ if(mode==="ins"&&!r.data.session){setMode("cx");msg("m-auth","Compte créé ! Clique sur le lien reçu par e-mail pour l'activer, puis connecte-toi.","ok");}
+});
+$("b-oubli").onclick=async function(){
+ var mail=$("i-mail").value.trim();
+ if(!mail){msg("m-auth","Écris ton e-mail ci-dessus, puis reclique sur « Mot de passe oublié ».","ko");return;}
+ var r=await sb.auth.resetPasswordForEmail(mail,{redirectTo:retour});
+ msg("m-auth",r.error?erreurFr(r.error):"Si un compte existe, un e-mail de réinitialisation vient d'être envoyé.",r.error?"ko":"ok");
+};
+$("f-mdp").addEventListener("submit",async function(ev){
+ ev.preventDefault();
+ var r=await sb.auth.updateUser({password:$("i-mdp2").value});
+ if(r.error){msg("m-mdp",erreurFr(r.error),"ko");return;}
+ msg("m-mdp","Mot de passe changé.","ok");
+ recup=false;lance=false;setTimeout(function(){demarrer();},800);
+});
+$("sortir").onclick=async function(){
+ await sb.auth.signOut();
+ viderLocal();try{sessionStorage.clear();}catch(e){}
+ location.replace(retour);
+};
+
+// ---------- Après connexion ----------
+var lignes={},moi=null,recup=false,lance=false;
+
+function appliquerSauvegarde(rows){
+ rows.forEach(function(row){
+  var jeu=JEUX.filter(function(j){return j.id===row.jeu;})[0];if(!jeu)return;
+  var tsLocal=Date.parse(ls.get("hub:ts:"+jeu.id)||0)||0,tsCloud=Date.parse(row.maj_le)||0;
+  if(tsCloud<=tsLocal)return;
+  ls.keys().forEach(function(k){if(jeu.cles.some(function(p){return k.indexOf(p)===0;}))ls.del(k);});
+  var etat=row.etat||{};
+  Object.keys(etat).forEach(function(k){if(typeof etat[k]==="string")ls.set(k,etat[k]);});
+  ls.set("hub:ts:"+jeu.id,row.maj_le);ls.set("hub:sec:"+jeu.id,String(row.secondes||0));
+  ls.set("hub:ses:"+jeu.id,String(row.sessions||0));
+ });
+}
+
+function duree(s){s=Math.round((s||0)/60);if(s<60)return s+" min";var h=Math.floor(s/60),m=s%60;return h+" h"+(m?" "+String(m).padStart(2,"0"):"");}
+function ilya(iso){
+ if(!iso)return"—";var d=(Date.now()-Date.parse(iso))/1000;
+ if(d<90)return"à l'instant";if(d<3600)return"il y a "+Math.round(d/60)+" min";
+ if(d<86400)return"il y a "+Math.round(d/3600)+" h";var j=Math.round(d/86400);
+ return j===1?"hier":"il y a "+j+" j";
+}
+
+function afficher(){
+ var themes=[],parTheme={};
+ JEUX.forEach(function(j){if(!parTheme[j.theme]){parTheme[j.theme]=[];themes.push(j.theme);}parTheme[j.theme].push(j);});
+ var couleurs=["--t1","--t2","--t3","--t4"],cont=$("liste");cont.textContent="";
+ themes.forEach(function(t,ti){
+  var h=document.createElement("h2");h.textContent=t;cont.appendChild(h);
+  var g=document.createElement("div");g.className="grid";
+  parTheme[t].forEach(function(j){
+   var r=lignes[j.id],a=document.createElement("a");
+   a.className="game";a.href=j.fichier;a.style.setProperty("--c","var("+couleurs[ti%4]+")");
+   var h3=document.createElement("h3");h3.textContent=j.titre;
+   var p=document.createElement("p");p.textContent=j.desc||"";
+   var st=document.createElement("span");
+   if(r&&(r.secondes>0||r.sessions>0)){st.className="st";st.textContent=duree(r.secondes)+" · "+r.sessions+" session"+(r.sessions>1?"s":"")+" · "+ilya(r.maj_le);}
+   else{st.className="st new";st.textContent="Pas encore commencé";}
+   a.appendChild(h3);a.appendChild(p);a.appendChild(st);g.appendChild(a);
+  });
+  cont.appendChild(g);
+ });
+ var tot=0,n=0,der=null;
+ Object.keys(lignes).forEach(function(k){var r=lignes[k];tot+=r.secondes||0;if(r.sessions>0)n++;if(!der||r.maj_le>der)der=r.maj_le;});
+ $("s-temps").textContent=duree(tot);$("s-jeux").textContent=n+" / "+JEUX.length;
+ $("s-jeux-l").textContent=n>1?"jeux commencés":"jeu commencé";$("s-der").textContent=ilya(der);
+}
+
+async function classement(){
+ var r=await sb.rpc("classement"),ol=$("rank");ol.textContent="";
+ if(r.error||!r.data||!r.data.length){var li=document.createElement("li");li.className="note";li.textContent=r.error?"Classement indisponible pour le moment.":"Personne n'a encore révisé une minute : à toi de commencer !";ol.appendChild(li);return;}
+ r.data.forEach(function(x,i){
+  var li=document.createElement("li");if(moi&&x.pseudo===moi)li.className="me";
+  var g=document.createElement("span"),n=document.createElement("span");n.className="n";n.textContent=(i+1)+".";
+  g.appendChild(n);g.appendChild(document.createTextNode(" "+x.pseudo));
+  var d=document.createElement("span");d.textContent=duree(x.minutes*60);
+  li.appendChild(g);li.appendChild(d);ol.appendChild(li);
+ });
+}
+
+async function demarrer(){
+ if(recup||lance)return;
+ var s=(await sb.auth.getSession()).data.session;
+ if(!s){montrer("ecran-auth");return;}
+ lance=true;
+ var uid=s.user.id;
+ var acc=await sb.rpc("mon_acces");
+ var droits=(acc.data&&acc.data[0])||{};
+ if(acc.error||!droits.autorise){
+  await sb.auth.signOut();viderLocal();try{sessionStorage.clear();}catch(e){}
+  lance=false;montrer("ecran-auth");
+  msg("m-auth",acc.error?"Impossible de vérifier ton accès ("+acc.error.message+"). As-tu bien lancé schema.sql ?":"Ton adresse n'est pas (ou plus) autorisée sur ce site. Demande à la personne qui gère le site.","ko");
+  return;
+ }
+ if(ls.get("hub:uid")!==uid){viderLocal();ls.set("hub:uid",uid);}
+ var res=await Promise.all([
+  sb.from("progression").select("jeu,etat,secondes,sessions,maj_le"),
+  sb.from("profils").select("pseudo").eq("id",uid).maybeSingle()
+ ]);
+ if(res[0].error){lance=false;montrer("ecran-auth");msg("m-auth","Impossible de joindre la base de données ("+res[0].error.message+"). As-tu bien lancé schema.sql ?","ko");return;}
+ var rows=res[0].data||[];
+ appliquerSauvegarde(rows);
+ lignes={};rows.forEach(function(r){lignes[r.jeu]=r;});
+ moi=(res[1].data&&res[1].data.pseudo)||s.user.email.split("@")[0];
+ $("pseudo").textContent=moi;
+ try{sessionStorage.setItem("hub:ok","1");}catch(e){}
+ if(jeuDemande){var j=JEUX.filter(function(x){return x.id===jeuDemande;})[0];if(j){location.replace(j.fichier);return;}}
+ if(location.hash)history.replaceState(null,"",location.pathname);
+ montrer("ecran-jeux");afficher();classement();
+ if(droits.admin){$("admin").hidden=false;moiMail=s.user.email.toLowerCase();chargerAcces();}
+}
+
+// ---------- Gestion des accès (admin) ----------
+var moiMail="";
+async function chargerAcces(){
+ var r=await sb.rpc("liste_acces"),ul=$("l-acces");ul.textContent="";
+ if(r.error){msg("m-acces","Liste indisponible : "+r.error.message,"ko");return;}
+ (r.data||[]).forEach(function(a){
+  var li=document.createElement("li"),g=document.createElement("div");
+  var em=document.createElement("div");em.className="em";em.textContent=a.email;
+  if(a.admin){var t=document.createElement("span");t.className="tag";t.textContent="admin";em.appendChild(t);}
+  var inf=document.createElement("div");
+  if(a.pseudo){inf.className="in ok";inf.textContent="Compte créé : "+a.pseudo+" · "+duree(a.minutes*60)+" de révision";}
+  else{inf.className="in";inf.textContent="Pas encore inscrit·e";}
+  g.appendChild(em);g.appendChild(inf);li.appendChild(g);
+  if(a.email!==moiMail){
+   var b=document.createElement("button");b.type="button";b.className="btn ghost small";b.textContent="Retirer";
+   b.setAttribute("aria-label","Retirer l'accès de "+a.email);
+   b.onclick=async function(){
+    if(!confirm("Retirer l'accès de "+a.email+" ? La personne ne pourra plus se connecter (sa progression est gardée si tu la réautorises)."))return;
+    var d=await sb.from("autorises").delete().eq("email",a.email);
+    msg("m-acces",d.error?"Erreur : "+d.error.message:a.email+" n'a plus accès.",d.error?"ko":"ok");chargerAcces();
+   };
+   li.appendChild(b);
+  }
+  ul.appendChild(li);
+ });
+}
+$("f-acces").addEventListener("submit",async function(ev){
+ ev.preventDefault();
+ var mail=$("i-acces").value.trim().toLowerCase();
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)){msg("m-acces","Adresse e-mail invalide.","ko");return;}
+ var r=await sb.from("autorises").insert({email:mail});
+ if(r.error){msg("m-acces",/duplicate|unique/i.test(r.error.message)?"Cette adresse est déjà autorisée.":"Erreur : "+r.error.message,"ko");return;}
+ $("i-acces").value="";msg("m-acces",mail+" est autorisé·e. Envoie-lui le lien du site.","ok");chargerAcces();
+});
+
+sb.auth.onAuthStateChange(function(ev){
+ if(ev==="PASSWORD_RECOVERY"){recup=true;montrer("ecran-mdp");return;}
+ if(ev==="SIGNED_IN"||ev==="INITIAL_SESSION")setTimeout(demarrer,0);
+});
+setMode("cx");
+})();
+</script>
+</body>
+</html>

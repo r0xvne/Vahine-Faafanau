@@ -1,0 +1,1574 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="jeux.js"></script>
+<script src="sync.js" data-jeu="metrorragies-t3"></script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Métrorragies T3 – révision</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study tool, calm and clinical
+   IDEA a pocket revision card set from a maternity ward, blood-red cover
+   PICTURE the flashcard itself, large, at the top; one schematic of placenta positions in the course
+   COLOUR white ground, placenta red field, pale rose panels, blue for correct answers
+   TYPE Schibsted Grotesk 800 titles + Schibsted Grotesk text
+   LAYOUT red band with title and progress, sticky tabs, one working column up to 880px; phone stacks the same */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#150a0c);--ink:light-dark(#1c1214,#f6eaea);--mut:light-dark(#6d575a,#c4a8ac);--red:light-dark(#9b1b30,#e2566c);--band:light-dark(#9b1b30,#4a0f1a);--rose:light-dark(#fde6e8,#33171c);--rose2:light-dark(#f7c9ce,#5a2830);--line:light-dark(#efd7da,#3c2429);--ok:light-dark(#1f5f8b,#86bde3);--okbg:light-dark(#e3eff8,#13293a);--bad:light-dark(#b3261e,#ff8a80);--badbg:light-dark(#fbe4e2,#3a1714)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:70px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,.b:focus-visible,.card:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+.wrap{max-width:880px;margin:0 auto;padding-inline:max(16px,4vw)}
+header{background:var(--band);color:#fff;padding-block:clamp(22px,4vw,40px) 20px}
+header h1{font-weight:800;font-size:clamp(30px,6vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;opacity:.88}
+.meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:12px 24px;margin-top:18px}
+.meter b{font-size:22px;font-variant-numeric:tabular-nums}
+.meter small{display:block;opacity:.85;font-size:14px}
+.bar{height:6px;background:rgba(255,255,255,.25);border-radius:3px;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:#fff;width:0;transition:width .3s}
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.tabs .wrap{display:flex;gap:4px}
+nav.tabs button{flex:1;min-height:52px;border:0;background:none;font-weight:600;border-bottom:3px solid transparent;color:var(--mut)}
+nav.tabs button[aria-selected=true]{color:var(--red);border-bottom-color:var(--red)}
+main{padding-block:20px 60px}
+.view[hidden]{display:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.chip{min-height:40px;padding:6px 14px;border-radius:20px;border:1px solid var(--line);background:var(--bg);font-size:15px}
+.chip[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.btn{min-height:48px;padding:10px 18px;border-radius:12px;border:1px solid var(--line);background:var(--rose);font-weight:600}
+.btn.main{background:var(--red);color:#fff;border-color:var(--red)}
+.btn.ok{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+.btn.no{background:var(--badbg);color:var(--bad);border-color:var(--bad)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row.split>*{flex:1 1 9em}
+.info{color:var(--mut);font-size:15px}
+.card{position:relative;min-height:320px;border-radius:20px;border:1px solid var(--line);background:var(--bg);box-shadow:0 1px 0 var(--line),0 10px 0 -4px var(--rose),0 20px 0 -8px var(--rose2);padding:22px clamp(18px,4vw,34px) 26px;margin:6px 0 34px;cursor:pointer;display:flex;flex-direction:column}
+.card .tag{font-size:14px;color:var(--red);font-weight:600;display:flex;justify-content:space-between;gap:10px}
+.card .q{font-weight:800;font-size:clamp(21px,3.6vw,27px);line-height:1.2;letter-spacing:-.01em;margin:18px 0 10px;text-wrap:balance}
+.card .hint{margin-top:auto;color:var(--mut);font-size:14px}
+.card .a{border-top:2px dashed var(--rose2);padding-top:14px;margin-top:6px}
+.card .a ul{margin:0;padding-left:1.1em}
+.card .a li{margin:4px 0;font-size:17px}
+.card.in{animation:rise .25s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.card.in{animation:none}.bar i{transition:none}}
+.done{text-align:center;padding:30px 10px}
+.done h2,.qend h2{font-size:clamp(26px,5vw,34px);line-height:1.1;margin:0 0 8px}
+.qbox{border:1px solid var(--line);border-radius:20px;padding:22px clamp(18px,4vw,30px)}
+.qbox .q{font-weight:800;font-size:clamp(19px,3.2vw,24px);line-height:1.25;margin:10px 0 18px}
+.opts{display:grid;gap:10px}
+.opt{text-align:left;min-height:52px;padding:12px 16px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:16px}
+.opt:hover:not(:disabled){background:var(--rose)}
+.opt.good{background:var(--okbg);border-color:var(--ok);color:var(--ok);font-weight:600}
+.opt.wrong{background:var(--badbg);border-color:var(--bad);color:var(--bad)}
+.expl{margin-top:16px;padding:14px 16px;border-radius:12px;background:var(--rose);font-size:16px}
+.qhead{display:flex;justify-content:space-between;gap:10px;color:var(--mut);font-size:14px}
+.qprog{height:6px;border-radius:3px;background:var(--rose);overflow:hidden;margin-top:8px}
+.qprog i{display:block;height:100%;background:var(--red)}
+.miss{margin-top:18px}
+.miss li{margin:6px 0}
+.tools{position:sticky;top:53px;z-index:4;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line);margin-bottom:14px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{min-height:44px;padding:6px 14px;border:0;background:var(--bg);font-weight:600}
+.seg button[aria-pressed=true]{background:var(--red);color:#fff}
+.part{font-weight:800;font-size:clamp(24px,4.4vw,32px);line-height:1.1;letter-spacing:-.02em;color:var(--red);margin:36px 0 12px;padding-top:10px;border-top:3px solid var(--red)}
+.slide{border:1px solid var(--line);border-radius:16px;padding:18px clamp(16px,3.5vw,26px);margin:14px 0}
+.slide h3{font-size:21px;line-height:1.2;margin:0 0 10px;display:flex;gap:10px;align-items:baseline}
+.slide h3 small{font-size:13px;color:var(--mut);font-weight:400;white-space:nowrap;margin-left:auto}
+.slide h4{font-size:16px;margin:16px 0 4px;color:var(--red)}
+.slide h4 span{color:var(--ink);font-weight:600}
+.slide p{margin:6px 0}
+.slide ul{margin:4px 0 8px;padding-left:1.2em}
+.slide li{margin:3px 0}
+.key{background:var(--rose);border-left:4px solid var(--red);padding:10px 14px;border-radius:0 10px 10px 0;font-weight:600}
+.note{margin-top:12px;padding:10px 14px;border:1px dashed var(--rose2);border-radius:10px;font-size:15px}
+.note b{color:var(--red);font-size:14px}
+.note p{margin:4px 0 0}
+.src{font-size:14px;color:var(--mut)}
+.b{font-weight:600;background:var(--rose);border-radius:4px;padding:0 3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.trous .b{cursor:pointer;color:transparent;background:var(--rose2);user-select:none}
+.trous .b.on{color:var(--ok);background:var(--okbg)}
+.scroll{overflow-x:auto;margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+thead th{color:var(--red);border-bottom:2px solid var(--red)}
+tbody th{font-weight:600}
+figure{margin:12px 0}
+.fig3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center;font-size:14px}
+.fig3 svg{width:100%;max-width:150px;height:auto;display:block;margin:0 auto}
+.ut{fill:var(--rose);stroke:var(--rose2);stroke-width:2}
+.cav{fill:var(--bg)}
+.canal{stroke:var(--bg);stroke-width:3}
+.pl{fill:none;stroke:var(--red);stroke-width:10;stroke-linecap:round}
+.oi{fill:var(--ink)}
+.mk{stroke:var(--ok);stroke-width:2;stroke-dasharray:3 2}
+figcaption{font-size:13px;color:var(--mut);margin-top:6px}
+.expl.okx{background:var(--okbg)}
+.expl.badx{background:var(--badbg)}
+.okt{color:var(--ok)}
+.badt{color:var(--bad)}
+.opts.two{grid-template-columns:repeat(auto-fit,minmax(12em,1fr))}
+.opts.vf{grid-template-columns:1fr 1fr}
+.tin{flex:1 1 12em;min-height:48px;font:16px inherit;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.tin.ok{border-color:var(--ok);background:var(--okbg)}
+.tin.bad{border-color:var(--bad);background:var(--badbg)}
+.pairs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:12px}
+.pairs>div{display:grid;gap:8px;align-content:start}
+.pb{min-height:52px;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:15px}
+.pb.sel{border-color:var(--red);background:var(--rose);font-weight:600}
+.pb.good{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.pb.wrong,.opt.wrong{background:var(--badbg);border-color:var(--bad);color:var(--bad)}
+.ordl{margin:0 0 14px;padding-left:1.4em}
+.ordl li{color:var(--ok);font-weight:600;margin:4px 0}
+.cw{--cs:clamp(18px,calc((100vw - 96px)/var(--cols) - 2px),34px);display:grid;gap:2px;width:max-content;margin:6px auto 14px}
+.cell{width:var(--cs);height:var(--cs);position:relative}
+.cell input{width:100%;height:100%;border:1px solid var(--rose2);border-radius:5px;background:var(--bg);color:var(--ink);text-align:center;font-weight:800;font-size:16px;font-family:inherit;text-transform:uppercase;padding:0;caret-color:transparent}
+.cell input:focus{outline:2px solid var(--red);outline-offset:0}
+.cell .nb{position:absolute;top:1px;left:3px;font-size:10px;line-height:1;color:var(--mut);pointer-events:none}
+.cell.hl input{background:var(--rose)}
+.cell.ok input{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+.cell.bad input{background:var(--badbg);color:var(--bad);border-color:var(--bad)}
+.clues{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:8px 24px;margin-top:14px}
+.clues h3{font-size:17px;margin:0 0 6px;color:var(--red)}
+.clues ol{list-style:none;margin:0;padding:0}
+.clues li{padding:7px 8px;border-radius:8px;cursor:pointer}
+.clues li.cur{background:var(--rose)}
+.clues li.ok{color:var(--ok)}
+.clues li.ok::after{content:" ✓";font-weight:800}
+.clues li.bad{color:var(--bad)}
+.clues li.bad::after{content:" ✗";font-weight:800}
+.sch{display:grid;gap:18px;align-items:start}
+@media(min-width:760px){.sch{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.sfig{margin:0;border:1px solid var(--line);border-radius:16px;padding:10px}
+.sfig svg{width:100%;max-width:380px;height:auto;display:block;margin:0 auto}
+.leg{display:grid;gap:10px}
+.lr{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:start}
+.num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);font-weight:800;font-size:14px}
+.sel{width:100%;min-height:44px;font-size:16px;font-family:inherit;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:6px 8px;margin-top:4px}
+.sel.ok{border-color:var(--ok);background:var(--okbg);color:var(--ok)}
+.sel.bad{border-color:var(--bad);background:var(--badbg);color:var(--bad)}
+.fbk{font-size:14px;min-height:1em;margin-top:2px}
+.fbk.ok{color:var(--ok)}
+.fbk.bad{color:var(--bad)}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:12px}
+.pan{border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.pan svg{max-width:130px;width:100%;display:block;margin:0 auto 6px}
+.flow{display:grid;align-content:start}
+.fn{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg)}
+.fn+.fn{margin-top:8px}
+.fn.start{background:var(--band);color:#fff;border-color:var(--band);font-weight:600}
+.fn.sign{background:var(--rose);font-weight:600}
+.fa{height:22px;position:relative}
+.fa::before{content:"";position:absolute;left:50%;top:0;bottom:6px;border-left:2px solid var(--red)}
+.fa::after{content:"";position:absolute;left:calc(50% - 5px);bottom:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:7px solid var(--red)}
+.fbr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.fbr.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:700px){.fbr,.fbr.two{grid-template-columns:1fr}.fbr>.flow+.flow{border-top:2px dashed var(--rose2);padding-top:12px}}
+.ld{stroke:var(--ink);stroke-width:1.2}
+.dot,.mkc{fill:var(--ink)}
+.mkt{fill:var(--bg);font:800 14px "Schibsted Grotesk",sans-serif;text-anchor:middle}
+.fe{fill:light-dark(#f1cfc1,#6b443c)}
+.plB{fill:none;stroke:var(--red);stroke-width:16}
+.plS{fill:none;stroke:var(--red);stroke-width:9}
+.hem{fill:none;stroke:light-dark(#3d0710,#1c0306);stroke-width:9;stroke-linecap:round}
+.blood{fill:none;stroke:light-dark(#3d0710,#b3434f);stroke-width:3}
+.mem{fill:none;stroke:var(--mut);stroke-width:1.5;stroke-dasharray:4 3}
+.cord{fill:none;stroke:var(--mut);stroke-width:6;stroke-linecap:round}
+.ves{fill:none;stroke:var(--red);stroke-width:3}
+.ves2{fill:none;stroke:var(--ok);stroke-width:3}
+.pla{fill:var(--rose2);stroke:var(--red)}
+.myo{fill:var(--rose)}
+.ser{fill:var(--mut)}
+.vsi{fill:var(--okbg);stroke:var(--ok)}
+.vil{fill:var(--red)}
+.dec{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:6 4}
+.cwnav{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:8px;align-items:center}
+.cwnav .btn{padding:0;font-size:22px}
+.cwnav .sel{margin:0;font-weight:600}
+.fh{font-size:16px;margin:18px 0 0;color:var(--ok)}
+.found{list-style:none;padding:0;margin:6px 0 0}
+.found li{padding:8px 10px;border-radius:10px;background:var(--okbg);color:var(--ok);margin-top:6px;font-size:15px}
+.sbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+@media(max-width:600px){table{font-size:14px}nav.tabs button{font-size:14px;padding:0 2px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack th,.stack td{border:0;padding:3px 0}.stack tbody th{color:var(--red)}.stack td::before{content:attr(data-l);display:block;font-size:13px;color:var(--mut);font-weight:400}.stack td[data-l=""]::before{display:none}.tools{top:53px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Métrorragies du 3e trimestre</h1>
+    <p>Démarche en urgence, placenta praevia, HRP, vasa praevia · Master 2 maïeutique · Pr Franck Perrotin</p>
+    <div class="meters">
+      <div class="meter"><b id="mK">0</b> <small>cartes sues sur <span id="mT">0</span></small><div class="bar"><i id="mKb"></i></div></div>
+      <div class="meter"><b id="mQ">–</b> <small>meilleur score au quiz complet</small><div class="bar"><i id="mQb"></i></div></div>
+    </div>
+  </div>
+</header>
+<nav class="tabs" aria-label="Modes de révision"><div class="wrap" role="tablist">
+  <button role="tab" data-v="cartes" aria-selected="true">Cartes</button>
+  <button role="tab" data-v="quiz" aria-selected="false">Quiz</button>
+  <button role="tab" data-v="jeux" aria-selected="false">Jeux</button>
+  <button role="tab" data-v="schemas" aria-selected="false">Schémas</button>
+  <button role="tab" data-v="cours" aria-selected="false">Cours</button>
+</div></nav>
+<main class="wrap">
+  <section class="view" id="v-cartes">
+    <div class="chips" id="cFilt"></div>
+    <div id="cArea"></div>
+  </section>
+  <section class="view" id="v-quiz" hidden>
+    <div class="chips" id="qFilt"></div>
+    <div id="qArea"></div>
+  </section>
+  <section class="view" id="v-jeux" hidden>
+    <div class="chips" id="gNav"></div>
+    <div id="gArea"></div>
+  </section>
+  <section class="view" id="v-schemas" hidden>
+    <div class="chips" id="sNav"></div>
+    <div id="sArea"></div>
+  </section>
+  <section class="view" id="v-cours" hidden>
+    <div class="tools">
+      <div class="row">
+        <div class="seg" role="group" aria-label="Affichage"><button id="mLect" aria-pressed="false">Lecture</button><button id="mTrou" aria-pressed="true">Texte à trous</button></div>
+        <button class="btn" id="revAll">Tout révéler</button>
+        <button class="btn" id="hideAll">Tout masquer</button>
+        <span class="info" id="tCount"></span>
+      </div>
+      <div class="chips" id="pNav" style="margin:10px 0 0"></div>
+    </div>
+    <div id="course" class="trous"></div>
+    <p class="info">Les 25 diapositives et toutes les notes du cours sont reprises mot pour mot. En mode trous, touche une case rose pour la révéler. Les schémas des onglets Schémas et Cours (coupes, accreta) sont ajoutés pour mémoriser : ils ne figurent pas dans les diapositives.</p>
+  </section>
+</main>
+<script>
+{
+const PARTS=['Introduction','Partie 1 · La démarche devant une métrorragie','Partie 2 · Le placenta praevia','Partie 3 · L\'hématome rétroplacentaire','Partie 4 · Vasa praevia et autres causes','Synthèse'];
+const SHORT=['Intro','Démarche','Praevia','HRP','Vasa praevia et autres','Synthèse'];
+
+const SLIDES=[
+{n:1,p:0,t:'Métrorragies du 3e trimestre',b:`
+Master 2 maïeutique · Pathologies de la grossesse
+Démarche en urgence, placenta praevia, hématome rétroplacentaire, vasa praevia : grossesse et accouchement
+Pr Franck Perrotin · Obstétrique et Médecine fœtale · CPDPN · CHU de Tours
+? Cours de Master 2. Références : recommandations du [[RCOG (Green-top 27a, 2018)]] sur placenta praevia et spectre accreta, recommandations [[FIGO]] sur le spectre accreta, [[HAS 2012]] sur les transferts en urgence, recommandations [[CNGOF]] sur l'hémorragie du post-partum et l'allo-immunisation. Pas de recommandation française récente spécifique au placenta praevia identifiée : [[adapter aux protocoles du service]].
+`},
+{n:2,p:0,t:'Objectifs du cours',b:`
+## Évaluer
+Conduire l'examen initial d'une femme qui saigne au 3e trimestre, [[sans toucher vaginal]]
+## Diagnostiquer
+Distinguer [[placenta praevia]], [[hématome rétroplacentaire]], [[vasa praevia]] et [[causes locales]]
+## Prendre en charge
+Placenta praevia : [[surveillance]], [[terme et mode d'accouchement]], [[spectre accreta]]
+## Agir en urgence
+[[Hémorragie]], [[souffrance fœtale]], [[transfert]], [[prévention de l'allo-immunisation]]
+? Les hémorragies obstétricales restent l'une des [[premières causes de mortalité maternelle]] en France. Le 3e trimestre concentre des situations où la [[rapidité]] et la [[méthode]] font la différence.
+`},
+{n:4,p:1,t:'Les causes à évoquer',b:`
+| Cause | Fréquence | Gravité |
+| Placenta praevia | [[≈ 1 grossesse sur 200]] | [[Hémorragie maternelle]] |
+| Hématome rétroplacentaire | [[≈ 0,5 à 1 %]] | [[Mort fœtale, CIVD, choc]] |
+| Vasa praevia | [[Rare]] | [[Hémorragie fœtale, mort fœtale rapide]] |
+| Rupture utérine | [[Rare, surtout utérus cicatriciel en travail]] | [[Maternelle et fœtale]] |
+| Causes cervicales et vaginales, début de travail | [[Fréquentes]] | [[Le plus souvent bénignes]] |
+! Une métrorragie du 3e trimestre est une [[urgence jusqu'à preuve du contraire]].
+? Causes locales : [[ectropion]], [[polype]], [[cervicite]], [[cancer du col]] (penser au [[frottis]]), [[traumatisme]]. Le bouchon muqueux du début de travail est un [[diagnostic d'élimination]]. Les fréquences sont des ordres de grandeur.
+`},
+{n:5,p:1,t:'L\'évaluation initiale',b:`
+## 1 · Mère
+[[Pouls, PA, conscience, quantité et aspect du saignement]]
+## 2 · Utérus
+[[Douleur, contractions, hypertonie, hauteur utérine]]
+## 3 · Fœtus
+[[RCF immédiat, mouvements actifs]]
+## 4 · Placenta
+[[Localisation : échographie, dossier]]
+## 5 · Contexte
+[[Terme, utérus cicatriciel, HTA, traumatisme, rhésus]]
+! [[Pas de toucher vaginal]] tant que la [[localisation du placenta]] n'est pas connue. Un examen au [[spéculum doux]] est possible pour voir l'origine du saignement.
+? Le toucher vaginal peut déclencher une [[hémorragie massive]] sur un placenta praevia. L'échographie, idéalement par [[voie vaginale]] (sonde introduite prudemment, [[sans toucher le col]]), localise le placenta en toute sécurité.
+`},
+{n:6,p:1,t:'Les premiers gestes',b:`
+## En urgence — Sécuriser
+- [[Deux voies veineuses de bon calibre]] si saignement abondant
+- [[NFS]], [[groupe]], [[rhésus]], [[RAI]], [[hémostase avec fibrinogène]]
+- Test de [[Kleihauer]] selon contexte
+- Commande de [[produits sanguins]] si besoin
+## Selon le terme — Préparer
+- [[Corticothérapie anténatale]] avant [[34 SA]]
+- [[Sulfate de magnésium]] avant [[32 SA]] si naissance imminente
+- [[Immunoglobulines anti-D]] si rhésus négatif
+- [[Transfert in utero]] vers une maternité adaptée si la situation est [[stable]]
+@ Sources : CNGOF (hémorragies, allo-immunisation) ; HAS 2012 (transferts en urgence)
+? Le transfert ne doit pas être décidé si l'état maternel est [[instable]] ou si la naissance est [[imminente]] : dans ce cas, prise en charge sur place et [[transfert néonatal]]. L'appel précoce de l'[[anesthésiste]] et de l'[[obstétricien]] est essentiel.
+`},
+{n:8,p:2,t:'Définition et classification',b:`
+## Classification échographique actuelle — Distance bord placentaire – orifice interne
+- Placenta praevia : le placenta [[recouvre l'orifice interne du col]]
+- Placenta bas inséré : bord placentaire à [[moins de 20 mm]] de l'orifice interne
+- Mesure par [[échographie endovaginale]] ; diagnostic définitif pas avant [[18 – 20 SA]]
+## Classification ancienne — Encore utilisée
+- [[Latéral]] : à distance de l'orifice
+- [[Marginal]] : affleure l'orifice
+- [[Partiellement recouvrant]]
+- [[Totalement recouvrant]]
+! La classification par la distance en millimètres est plus [[reproductible]] et guide directement le choix du [[mode d'accouchement]].
+@ Source : RCOG, Green-top Guideline 27a, 2018
+%classif
+? Le placenta est inséré en partie ou en totalité sur le [[segment inférieur]]. Le segment inférieur se forme et s'étire au [[3e trimestre]], d'où le saignement par [[décollement]] et la « migration » apparente du placenta.
+`},
+{n:9,p:2,t:'Épidémiologie et facteurs de risque',b:`
+- [[≈ 1/200]] grossesses à terme concernées par un placenta praevia
+- [[90 %]] des placentas bas insérés au 2e trimestre « remontent » avant le terme
+- [[× 2 à 3]] : risque environ multiplié après une césarienne, et davantage avec le [[nombre de césariennes]]
+Facteurs de risque : [[antécédent de césarienne ou de chirurgie utérine]], [[multiparité]], [[âge maternel]], [[AMP]], [[tabac]], [[grossesse gémellaire]], [[antécédent de placenta praevia]].
+! Placenta praevia + [[utérus cicatriciel]] : rechercher un [[spectre accreta]].
+? Les chiffres sont des ordres de grandeur issus de la littérature (non spécifiques à la France) : vérifier avant de les citer précisément. La hausse des [[césariennes]] explique l'augmentation des placentas praevia et accreta.
+`},
+{n:10,p:2,t:'Clinique et diagnostic',b:`
+## Clinique — Le tableau typique
+- Saignement de [[sang rouge]], [[indolore]], souvent [[récidivant]]
+- Parfois déclenché par les [[rapports]] ou les [[contractions]]
+- Utérus [[souple]], présentation [[haute ou anormale (siège, transverse)]]
+- RCF généralement [[normal au début]]
+## Diagnostic — L'échographie
+- Découverte souvent à l'[[échographie du 2e trimestre]], [[avant tout saignement]]
+- Contrôle par voie endovaginale vers [[32 SA]]
+- Nouveau contrôle vers [[36 SA]] si le placenta reste bas
+- Recherche de [[vaisseaux praevia]] et de [[signes d'accreta]]
+? Le contraste avec l'hématome rétroplacentaire ([[douleur, hypertonie, retentissement fœtal précoce]]) est classique et fait l'objet d'une diapositive comparative.
+`},
+{n:11,p:2,t:'Moment du diagnostic',b:`
+## 1 · Avant 18 – 20 SA
+[[Aucun diagnostic définitif]] de placenta praevia ou bas inséré : diagnostic précoce souvent [[provisoire]]
+## 2 · 18 – 20 SA
+Échographie du 2e trimestre : placenta bas → [[diagnostic provisoire, à revoir]]
+## 3 · À partir de 32 SA
+[[Confirmation échographique]] recommandée, par [[voie endovaginale]]
+## 4 · Plus tôt si symptômes
+Saignement : [[échographie sans attendre 32 SA]]
+! La « migration » placentaire : avec la croissance du [[segment inférieur]], le bord du placenta [[s'éloigne du col]]. La plupart des placentas bas du 2e trimestre [[ne le sont plus à terme]] : ne pas inquiéter à tort.
+@ Source : SOGC, JOGC 2020
+? Le placenta [[ne se déplace pas réellement]] : c'est le segment inférieur qui se développe et s'étire, éloignant le bord placentaire de l'orifice interne. Un placenta [[recouvrant largement]] l'orifice au 2e trimestre a [[moins de chances]] de « migrer » qu'un placenta simplement bas inséré. La mention « placenta bas inséré » sur un compte rendu de 22 SA doit être expliquée à la femme comme [[provisoire]].
+`},
+{n:12,p:2,t:'Suivi et accouchement : en pratique',b:`
+## Asymptomatique — Suivi obstétrical simple
+[[Pas d'hospitalisation systématique]] ; échographie de contrôle à [[32 SA]] pour réévaluer la position
+## Voie d'accouchement — Selon la distance au col
+Recouvrant ou [[< 20 mm]] : [[césarienne programmée]] entre [[36 et 37 + 6 SA]] en général. Bord [[≥ 20 mm]] : [[voie basse possible]]
+## Précautions — Pas de toucher vaginal
+Placenta praevia connu et saignant : [[spéculum stérile]] ou [[échographie endovaginale prudente]]
+## Risque associé — Spectre accreta
+À rechercher [[systématiquement]], en particulier en cas d'[[antécédent de césarienne]]
+@ Sources : MSD Manuals ; AAFP 2025 ; Réseau Sécurité Naissance 2021 ; Réseau Périnatal Occitanie 2022
+? Le seuil de 20 mm et le terme de la césarienne [[varient selon les protocoles et l'avis spécialisé]]. L'échographie endovaginale est sûre si elle est réalisée prudemment : la sonde [[n'entre pas dans le col]] et reste [[à distance du placenta]].
+`},
+{n:13,p:2,t:'Pendant la grossesse : surveiller',b:`
+## Sans saignement — Suivi ambulatoire
+- Suivi obstétrical simple, [[pas d'hospitalisation systématique]]
+- Consulter au [[moindre saignement]]
+- [[Pas de toucher vaginal]]
+- Échographie de contrôle à [[32 SA]] (puis [[36 SA]] si placenta toujours bas)
+## Après un saignement — Hospitalisation
+- Durée selon l'[[abondance]] et la [[récidive]]
+- [[Corticothérapie]] si < 34 SA
+- [[Anti-D]] si rhésus négatif
+- Traitement de l'[[anémie (fer)]]
+## À anticiper — Préparer l'accouchement
+- [[Lieu d'accouchement adapté]]
+- [[Consultation d'anesthésie]]
+- [[RAI à jour, sang disponible]]
+- [[Proximité du domicile, accompagnant]]
+@ Source : RCOG 2018
+? Le retour à domicile après un saignement peut se discuter si la femme est [[stable]], [[informée]], [[entourée]], [[proche de la maternité]]. La tocolyse [[n'a pas d'intérêt démontré]] pour réduire les saignements ; elle se discute en cas de [[contractions avant 34 SA]], en excluant un [[hématome rétroplacentaire]].
+`},
+{n:14,p:2,t:'Quand et comment accoucher ?',b:`
+| Situation | Mode d'accouchement | Terme |
+| Placenta praevia recouvrant | [[Césarienne programmée]] | [[36 à 37 + 6 SA si pas de saignement]] |
+| Placenta bas inséré, bord < 20 mm | [[Césarienne programmée en général (selon protocole et avis spécialisé)]] | [[36 à 37 + 6 SA]] |
+| Bord placentaire ≥ 20 mm de l'orifice interne | [[Voie basse possible]] | [[Selon la situation obstétricale]] |
+| Hémorragie grave ou répétée, anomalies du RCF | [[Césarienne en urgence]] | [[Quel que soit le terme]] |
+| Suspicion de spectre accreta | [[Césarienne programmée en centre expert]] | [[35 + 0 à 36 + 6 SA]] |
+@ Sources : RCOG 2018 ; Réseau Sécurité Naissance 2021 ; MSD Manuals
+? Délais issus du [[RCOG 2018]], à aligner avec le protocole du service. La césarienne pour placenta praevia est à risque hémorragique : [[opérateur expérimenté]], [[produits sanguins disponibles]], [[incision adaptée à la localisation du placenta]].
+`},
+{n:15,p:2,t:'La césarienne et le post-partum',b:`
+## Au bloc — Anticiper l'hémorragie
+- [[Opérateur et anesthésiste expérimentés]]
+- [[Groupe et sang disponibles]], [[récupération de sang peropératoire]] selon les centres
+- [[Hystérotomie adaptée à la position du placenta]]
+- [[Utérotoniques]], [[sutures hémostatiques]], [[ballonnet intra-utérin]]
+## Après — Le segment inférieur saigne
+- Le segment inférieur [[se contracte mal]] : risque d'[[hémorragie du post-partum]]
+- [[Surveillance rapprochée]] en salle de surveillance
+- [[Protocole HPP]] connu de tous, [[acide tranexamique]]
+- [[Embolisation]] ou [[hystérectomie d'hémostase]] en dernier recours
+? Le rôle de la sage-femme en post-partum : surveillance du [[globe utérin]], des [[pertes (quantification)]], des [[constantes]], [[alerte précoce]] selon le protocole HPP.
+`},
+{n:16,p:2,t:'Le spectre du placenta accreta',b:`
+## Définition — Adhérence anormale
+- [[Accreta, increta, percreta]] selon la [[profondeur]]
+- Absence de [[décidue]] entre [[villosités]] et [[myomètre]]
+- Facteur majeur : [[placenta praevia sur utérus cicatriciel]]
+## Diagnostic — Imagerie experte
+- Échographie : [[lacunes placentaires]], [[perte du liseré clair]], [[hypervascularisation]], [[irrégularité vésicale]]
+- [[IRM]] en complément
+- Diagnostic anténatal = [[meilleur pronostic]]
+## Prise en charge — En centre expert
+- Équipe pluridisciplinaire ([[obstétricien]], [[anesthésiste]], [[radiologue]], [[urologue]])
+- [[Césarienne programmée]], [[traitement conservateur]] ou [[hystérectomie]]
+- [[Ne pas tenter de décoller le placenta]]
+@ Sources : FIGO 2018 ; RCOG 2018
+? La France a contribué au développement du [[traitement conservateur (placenta laissé en place)]]. Le choix entre traitement conservateur et hystérectomie se discute en [[centre expert]], [[avec la patiente]]. Les risques hémorragiques sont majeurs : c'est une situation qui ne s'improvise pas.
+`},
+{n:18,p:3,t:'L\'hématome rétroplacentaire',b:`
+## Mécanisme et contexte — Décollement prématuré du placenta
+- Placenta [[normalement inséré]] qui se décolle [[avant la naissance]]
+- Facteurs : [[pré-éclampsie]], [[HTA]], [[traumatisme abdominal]], [[tabac]], [[cocaïne]], [[antécédent d'HRP]], [[rupture des membranes]], [[décompression brutale (hydramnios, gémellaire)]]
+## Clinique — Le tableau typique
+- Douleur abdominale [[brutale, intense, permanente]]
+- Utérus [[dur, « de bois »]], [[hypertonie]]
+- Métrorragies [[noirâtres]], parfois [[absentes ou faibles]]
+- [[Anomalies du RCF ou mort fœtale]] ; choc [[disproportionné au saignement visible]]
+? Le saignement visible [[sous-estime]] la perte réelle, l'hématome étant [[intra-utérin]]. Les [[formes frustes]] ([[douleur modérée, contractions, RCF anormal]]) sont fréquentes : y penser devant toute [[menace d'accouchement prématuré avec saignement]].
+`},
+{n:19,p:3,t:'HRP : une urgence materno-fœtale',b:`
+## Fœtus vivant et viable — Naissance immédiate
+- [[Césarienne en urgence]] le plus souvent
+- [[Voie basse]] si [[naissance imminente et RCF rassurant]]
+- Délai décision-naissance [[le plus court possible]]
+## Mort fœtale — Priorité à la mère
+- Correction de la [[coagulation]] et de la [[volémie]]
+- [[Voie basse]] le plus souvent : [[rupture des membranes]], [[ocytocine]]
+- Césarienne si [[instabilité maternelle]]
+## Pour la mère — Les complications
+- [[CIVD]] : [[fibrinogène, plaquettes]]
+- [[Choc hémorragique]]
+- [[Hémorragie du post-partum]], [[insuffisance rénale]]
+- [[Anti-D]] si rhésus négatif
+? Le [[fibrinogène]] est le marqueur le plus utile de la gravité biologique. L'échographie a une [[faible sensibilité]] pour l'HRP : elle [[ne doit pas retarder la décision]] lorsque le tableau clinique est évident.
+`},
+{n:20,p:3,t:'Placenta praevia ou HRP ?',b:`
+| Critère | Placenta praevia | Hématome rétroplacentaire |
+| Douleur | [[Absente]] | [[Brutale, intense, permanente]] |
+| Utérus | [[Souple]] | [[Dur, hypertonie]] |
+| Saignement | [[Rouge, abondant, récidivant]] | [[Noirâtre, souvent peu abondant]] |
+| État maternel | [[Proportionnel au saignement]] | [[Choc disproportionné, CIVD]] |
+| Fœtus | [[RCF souvent normal au début]] | [[Anomalies du RCF, mort fœtale]] |
+| Échographie | [[Diagnostic (localisation)]] | [[Souvent peu contributive]] |
+? Tableau classique, à nuancer : les [[formes atypiques]] sont fréquentes, et un placenta praevia peut aussi [[se décoller]].
+`},
+{n:22,p:4,t:'Vasa praevia : l\'hémorragie fœtale',b:`
+## Définition et risque — Des vaisseaux fœtaux devant la présentation
+- [[Vaisseaux ombilicaux non protégés]], passant dans les [[membranes]] devant le [[col]]
+- Facteurs : [[insertion vélamenteuse]], [[placenta bilobé ou cotylédon aberrant]], [[placenta bas inséré]], [[FIV]]
+- À la [[rupture des membranes]] : saignement de [[sang fœtal]], mort fœtale [[en quelques minutes]]
+## Prise en charge — Dépister pour prévenir
+- Diagnostic anténatal : [[échographie endovaginale avec Doppler couleur]]
+- [[Césarienne programmée]] vers [[34 – 36 SA]], [[avant le travail]]
+- Saignement à la rupture + RCF pathologique ([[sinusoïdal]], [[bradycardie]]) : [[césarienne immédiate]]
+@ Sources : protocoles de centres de diagnostic prénatal (ex. CH Colmar 2025) ; RCOG
+? Le saignement est souvent [[peu abondant]] mais d'origine [[fœtale]] : la volémie d'un fœtus à terme est d'environ [[80 à 100 mL/kg]]. Le diagnostic anténatal transforme le pronostic ([[survie très élevée]] si diagnostiqué).
+`},
+{n:23,p:4,t:'Les autres causes',b:`
+## Rupture utérine — [[Utérus cicatriciel en travail]]
+[[Douleur]], [[anomalies du RCF (bradycardie)]], [[perte de la présentation]], [[saignement]] : [[césarienne immédiate]]
+## Causes cervicales — [[Ectropion, polype, cervicite]]
+Saignement de [[contact]], après [[rapport ou examen]] ; vérifier le [[dernier frottis]]
+## Début de travail — [[Glaires sanglantes]]
+[[Faible abondance]], [[contractions]], [[modifications cervicales]] ; [[diagnostic d'élimination]]
+## Autres — [[Traumatisme, varices, cancer]]
+Un [[cancer du col]] est rare mais [[à ne pas manquer]]
+? Une cause bénigne ne se retient qu'[[après avoir éliminé placenta praevia, HRP et vasa praevia]] : l'[[échographie]] et le [[RCF]] restent indispensables.
+`},
+{n:24,p:5,t:'Le rôle de la sage-femme',b:`
+- [[Interroger]] et examiner [[sans toucher vaginal avant l'échographie]]
+- [[Évaluer]] [[mère, utérus, fœtus]] en quelques minutes
+- [[Alerter]] [[obstétricien, anesthésiste, pédiatre]] sans délai
+- [[Prévenir]] [[anti-D, corticoïdes, transfert in utero si stable]]
+- [[Surveiller]] les femmes [[hospitalisées pour placenta praevia]]
+- [[Anticiper]] l'[[hémorragie du post-partum]] après la naissance
+? La sage-femme est souvent la [[première]] à recevoir une femme qui saigne : sa [[méthode]] (et l'[[absence de toucher vaginal]]) conditionne la sécurité de la prise en charge.
+`},
+{n:25,p:5,t:'À retenir',b:`
+! Métrorragies du 3e trimestre : [[méthode]], [[échographie]], [[anticipation]]
+- [[Pas de toucher vaginal]] avant de connaître la position du placenta
+- Praevia : pas de diagnostic définitif avant [[18 – 20 SA]], confirmation à [[32 SA]] ; césarienne [[36 – 37 + 6 SA]] si [[recouvrant ou < 20 mm]]
+- Utérus cicatriciel + praevia : penser [[accreta]], [[centre expert]]
+- HRP : [[douleur]], [[hypertonie]], [[retentissement fœtal]] ; [[naissance en urgence]]
+- [[Anti-D]], [[corticoïdes]], [[transfert si stable]]
+? Faire le lien avec le cours sur l'[[hémorragie du post-partum]], qui prolonge naturellement celui-ci.
+`}];
+
+const CARDTXT=`
+0|Quelles recommandations servent de références à ce cours ?
+= RCOG, Green-top 27a (2018) : placenta praevia et spectre accreta
+= FIGO : spectre accreta
+= HAS 2012 : transferts en urgence
+= CNGOF : hémorragie du post-partum et allo-immunisation
+0|Existe-t-il une recommandation française récente spécifique au placenta praevia ?
+= Non, aucune identifiée
+= Adapter aux protocoles du service
+0|Quels sont les 4 objectifs du cours ?
+= Évaluer : examen initial d'une femme qui saigne au T3, sans toucher vaginal
+= Diagnostiquer : placenta praevia, HRP, vasa praevia, causes locales
+= Prendre en charge le praevia : surveillance, terme et mode d'accouchement, spectre accreta
+= Agir en urgence : hémorragie, souffrance fœtale, transfert, prévention de l'allo-immunisation
+0|Quelle place occupent les hémorragies obstétricales en France ?
+= L'une des premières causes de mortalité maternelle
+= Au 3e trimestre, la rapidité et la méthode font la différence
+1|Quelles sont les 5 causes à évoquer devant une métrorragie du 3e trimestre ?
+= Placenta praevia
+= Hématome rétroplacentaire
+= Vasa praevia
+= Rupture utérine
+= Causes cervicales et vaginales, début de travail
+1|Placenta praevia : fréquence et gravité ?
+= ≈ 1 grossesse sur 200
+= Gravité : hémorragie maternelle
+1|Hématome rétroplacentaire : fréquence et gravité ?
+= ≈ 0,5 à 1 %
+= Gravité : mort fœtale, CIVD, choc
+1|Vasa praevia : fréquence et gravité ?
+= Rare
+= Gravité : hémorragie fœtale, mort fœtale rapide
+1|Rupture utérine : fréquence et gravité ?
+= Rare, surtout utérus cicatriciel en travail
+= Gravité maternelle et fœtale
+1|Causes cervicales, vaginales et début de travail : fréquence et gravité ?
+= Fréquentes
+= Le plus souvent bénignes
+1|Quel principe s'applique à toute métrorragie du 3e trimestre ?
+= C'est une urgence jusqu'à preuve du contraire
+1|Quelles sont les causes locales de saignement ?
+= Ectropion, polype, cervicite
+= Cancer du col (penser au frottis)
+= Traumatisme
+1|Quel est le statut du bouchon muqueux du début de travail ?
+= Un diagnostic d'élimination
+= (Les fréquences du tableau sont des ordres de grandeur)
+1|Évaluation initiale : quels sont les 5 temps, dans l'ordre ?
+= 1 Mère
+= 2 Utérus
+= 3 Fœtus
+= 4 Placenta
+= 5 Contexte
+1|Évaluation initiale, temps « Mère » : que regarde-t-on ?
+= Pouls, PA, conscience
+= Quantité et aspect du saignement
+1|Évaluation initiale, temps « Utérus » : que regarde-t-on ?
+= Douleur, contractions, hypertonie, hauteur utérine
+1|Évaluation initiale, temps « Fœtus » : que regarde-t-on ?
+= RCF immédiat, mouvements actifs
+1|Évaluation initiale, temps « Placenta » : que regarde-t-on ?
+= Sa localisation : échographie, dossier
+1|Évaluation initiale, temps « Contexte » : que recherche-t-on ?
+= Terme, utérus cicatriciel, HTA, traumatisme, rhésus
+1|Quelle est la règle d'examen tant que le placenta n'est pas localisé ?
+= Pas de toucher vaginal
+= Un examen au spéculum doux est possible pour voir l'origine du saignement
+1|Pourquoi le toucher vaginal est-il interdit avant de localiser le placenta ?
+= Il peut déclencher une hémorragie massive sur un placenta praevia
+1|Comment localiser le placenta en toute sécurité ?
+= Échographie, idéalement par voie vaginale
+= Sonde introduite prudemment, sans toucher le col
+1|Premiers gestes « Sécuriser » : lesquels ?
+= Deux voies veineuses de bon calibre si saignement abondant
+= NFS, groupe, rhésus, RAI, hémostase avec fibrinogène
+= Test de Kleihauer selon contexte
+= Commande de produits sanguins si besoin
+1|Premiers gestes « Préparer » selon le terme : lesquels ?
+= Corticothérapie anténatale avant 34 SA
+= Sulfate de magnésium avant 32 SA si naissance imminente
+= Immunoglobulines anti-D si rhésus négatif
+= Transfert in utero vers une maternité adaptée si la situation est stable
+1|Jusqu'à quel terme fait-on la corticothérapie anténatale ?
+= Avant 34 SA
+1|Sulfate de magnésium : indication ?
+= Avant 32 SA si naissance imminente
+1|Quel examen biologique est demandé « selon contexte » ?
+= Le test de Kleihauer
+1|Quand ne faut-il pas décider un transfert in utero, et que fait-on alors ?
+= État maternel instable ou naissance imminente
+= Prise en charge sur place et transfert néonatal
+1|Qui faut-il appeler précocement ?
+= L'anesthésiste et l'obstétricien
+1|Sources des premiers gestes ?
+= CNGOF (hémorragies, allo-immunisation)
+= HAS 2012 (transferts en urgence)
+2|Définition actuelle du placenta praevia ?
+= Le placenta recouvre l'orifice interne du col
+2|Définition du placenta bas inséré ?
+= Bord placentaire à moins de 20 mm de l'orifice interne
+2|Comment mesure-t-on la distance au col, et à partir de quand le diagnostic est-il définitif ?
+= Par échographie endovaginale
+= Diagnostic définitif pas avant 18 – 20 SA
+2|Quels sont les 4 types de la classification ancienne (encore utilisée) ?
+= Latéral : à distance de l'orifice
+= Marginal : affleure l'orifice
+= Partiellement recouvrant
+= Totalement recouvrant
+2|Pourquoi préfère-t-on la classification en millimètres ?
+= Plus reproductible
+= Guide directement le choix du mode d'accouchement
+= Source : RCOG, Green-top Guideline 27a, 2018
+2|Où le placenta praevia est-il inséré, et pourquoi saigne-t-il au T3 ?
+= En partie ou en totalité sur le segment inférieur
+= Le segment inférieur se forme et s'étire au 3e trimestre : saignement par décollement et « migration » apparente
+2|Placenta praevia : quels sont les 3 chiffres clés d'épidémiologie ?
+= ≈ 1/200 grossesses à terme
+= 90 % des placentas bas insérés au T2 « remontent » avant le terme
+= Risque × 2 à 3 après une césarienne, davantage avec le nombre de césariennes
+2|Quels sont les 7 facteurs de risque du placenta praevia ?
+= Antécédent de césarienne ou de chirurgie utérine
+= Multiparité
+= Âge maternel
+= AMP
+= Tabac
+= Grossesse gémellaire
+= Antécédent de placenta praevia
+2|Placenta praevia + utérus cicatriciel : que faut-il rechercher ?
+= Un spectre accreta
+2|Pourquoi les placentas praevia et accreta augmentent-ils ?
+= À cause de la hausse des césariennes
+= (Chiffres : ordres de grandeur de la littérature, non spécifiques à la France)
+2|Quel est le tableau clinique typique du placenta praevia ?
+= Saignement de sang rouge, indolore, souvent récidivant
+= Parfois déclenché par les rapports ou les contractions
+= Utérus souple, présentation haute ou anormale (siège, transverse)
+= RCF généralement normal au début
+2|Quand le placenta praevia est-il souvent découvert ?
+= À l'échographie du 2e trimestre, avant tout saignement
+2|Quel calendrier d'échographies pour un placenta bas ?
+= Contrôle par voie endovaginale vers 32 SA
+= Nouveau contrôle vers 36 SA si le placenta reste bas
+= Rechercher des vaisseaux praevia et des signes d'accreta
+2|Moment du diagnostic : avant 18 – 20 SA ?
+= Aucun diagnostic définitif de praevia ou de bas inséré
+= Diagnostic précoce souvent provisoire
+2|Moment du diagnostic : placenta bas à l'écho de 18 – 20 SA ?
+= Diagnostic provisoire, à revoir
+2|Moment du diagnostic : à partir de 32 SA ?
+= Confirmation échographique recommandée, par voie endovaginale
+2|Saignement avant 32 SA chez une femme au placenta bas : que faire ?
+= Échographie sans attendre 32 SA
+2|Qu'est-ce que la « migration » placentaire ?
+= Le placenta ne se déplace pas réellement
+= Le segment inférieur se développe et s'étire, le bord placentaire s'éloigne de l'orifice interne
+= La plupart des placentas bas du T2 ne le sont plus à terme : ne pas inquiéter à tort
+= Source : SOGC, JOGC 2020
+2|Quel placenta a le moins de chances de « migrer » ?
+= Celui qui recouvre largement l'orifice au 2e trimestre (plutôt qu'un placenta simplement bas inséré)
+2|Compte rendu de 22 SA : « placenta bas inséré ». Que dire à la femme ?
+= Que c'est provisoire
+2|Placenta praevia asymptomatique : quel suivi ?
+= Suivi obstétrical simple, pas d'hospitalisation systématique
+= Consulter au moindre saignement, pas de toucher vaginal
+= Échographie de contrôle à 32 SA (puis 36 SA si toujours bas)
+2|Voie d'accouchement selon la distance au col ?
+= Recouvrant ou < 20 mm : césarienne programmée entre 36 et 37 + 6 SA en général
+= Bord ≥ 20 mm : voie basse possible
+2|Placenta praevia connu et saignant : comment examiner ?
+= Spéculum stérile ou échographie endovaginale prudente
+= Jamais de toucher vaginal
+2|Spectre accreta : quand le rechercher ?
+= Systématiquement, en particulier en cas d'antécédent de césarienne
+2|L'échographie endovaginale est-elle sûre sur un praevia ?
+= Oui si réalisée prudemment : la sonde n'entre pas dans le col et reste à distance du placenta
+2|Le seuil de 20 mm et le terme de la césarienne sont-ils fixes ?
+= Non : ils varient selon les protocoles et l'avis spécialisé
+= Sources : MSD Manuals ; AAFP 2025 ; Réseau Sécurité Naissance 2021 ; Réseau Périnatal Occitanie 2022
+2|Après un saignement sur placenta praevia : quelle prise en charge ?
+= Hospitalisation, durée selon l'abondance et la récidive
+= Corticothérapie si < 34 SA
+= Anti-D si rhésus négatif
+= Traitement de l'anémie (fer)
+2|Que faut-il anticiper pour l'accouchement d'un placenta praevia ?
+= Lieu d'accouchement adapté
+= Consultation d'anesthésie
+= RAI à jour, sang disponible
+= Proximité du domicile, accompagnant
+= Source : RCOG 2018
+2|Retour à domicile après un saignement : à quelles conditions ?
+= Femme stable, informée, entourée, proche de la maternité
+2|Tocolyse et placenta praevia ?
+= Pas d'intérêt démontré pour réduire les saignements
+= Se discute en cas de contractions avant 34 SA, en excluant un HRP
+2|Placenta praevia recouvrant : mode et terme d'accouchement ?
+= Césarienne programmée
+= 36 à 37 + 6 SA si pas de saignement
+2|Placenta bas inséré, bord < 20 mm : mode et terme ?
+= Césarienne programmée en général (selon protocole et avis spécialisé)
+= 36 à 37 + 6 SA
+2|Bord placentaire ≥ 20 mm de l'orifice interne : mode et terme ?
+= Voie basse possible
+= Terme selon la situation obstétricale
+2|Hémorragie grave ou répétée, anomalies du RCF : mode et terme ?
+= Césarienne en urgence
+= Quel que soit le terme
+2|Suspicion de spectre accreta : mode et terme ?
+= Césarienne programmée en centre expert
+= 35 + 0 à 36 + 6 SA
+2|Pourquoi la césarienne pour placenta praevia demande-t-elle des précautions ?
+= Elle est à risque hémorragique
+= Opérateur expérimenté, produits sanguins disponibles, incision adaptée à la localisation du placenta
+= Délais issus du RCOG 2018, à aligner avec le protocole du service
+2|Au bloc : comment anticiper l'hémorragie ?
+= Opérateur et anesthésiste expérimentés
+= Groupe et sang disponibles, récupération de sang peropératoire selon les centres
+= Hystérotomie adaptée à la position du placenta
+= Utérotoniques, sutures hémostatiques, ballonnet intra-utérin
+2|Pourquoi le risque d'HPP est-il élevé après un placenta praevia ?
+= Le segment inférieur se contracte mal
+2|Post-partum d'un placenta praevia : prise en charge ?
+= Surveillance rapprochée en salle de surveillance
+= Protocole HPP connu de tous, acide tranexamique
+= Embolisation ou hystérectomie d'hémostase en dernier recours
+2|Rôle de la sage-femme en post-partum d'un placenta praevia ?
+= Surveillance du globe utérin
+= Surveillance des pertes (quantification) et des constantes
+= Alerte précoce selon le protocole HPP
+2|Spectre accreta : définition ?
+= Adhérence anormale du placenta
+= Accreta, increta, percreta selon la profondeur
+= Absence de décidue entre villosités et myomètre
+2|Facteur majeur du spectre accreta ?
+= Placenta praevia sur utérus cicatriciel
+2|Signes échographiques du spectre accreta ?
+= Lacunes placentaires
+= Perte du liseré clair
+= Hypervascularisation
+= Irrégularité vésicale
+= IRM en complément
+2|Pourquoi le diagnostic anténatal d'accreta est-il crucial ?
+= Diagnostic anténatal = meilleur pronostic
+2|Prise en charge du spectre accreta ?
+= En centre expert, équipe pluridisciplinaire : obstétricien, anesthésiste, radiologue, urologue
+= Césarienne programmée, traitement conservateur ou hystérectomie
+= Ne pas tenter de décoller le placenta
+= Sources : FIGO 2018 ; RCOG 2018
+2|Qu'est-ce que le traitement conservateur de l'accreta ?
+= Placenta laissé en place ; la France a contribué à son développement
+= Choix entre conservateur et hystérectomie en centre expert, avec la patiente
+= Risques hémorragiques majeurs : ça ne s'improvise pas
+3|Définition de l'hématome rétroplacentaire ?
+= Décollement prématuré du placenta
+= Placenta normalement inséré qui se décolle avant la naissance
+3|Quels sont les 8 facteurs de l'HRP ?
+= Pré-éclampsie, HTA
+= Traumatisme abdominal
+= Tabac, cocaïne
+= Antécédent d'HRP
+= Rupture des membranes
+= Décompression brutale (hydramnios, gémellaire)
+3|Quel est le tableau clinique typique de l'HRP ?
+= Douleur abdominale brutale, intense, permanente
+= Utérus dur, « de bois », hypertonie
+= Métrorragies noirâtres, parfois absentes ou faibles
+= Anomalies du RCF ou mort fœtale ; choc disproportionné au saignement visible
+3|Pourquoi le choc est-il disproportionné au saignement dans l'HRP ?
+= L'hématome est intra-utérin : le saignement visible sous-estime la perte réelle
+3|HRP : que sont les formes frustes et quand y penser ?
+= Douleur modérée, contractions, RCF anormal ; elles sont fréquentes
+= Y penser devant toute menace d'accouchement prématuré avec saignement
+3|HRP avec fœtus vivant et viable : conduite ?
+= Naissance immédiate
+= Césarienne en urgence le plus souvent
+= Voie basse si naissance imminente et RCF rassurant
+= Délai décision-naissance le plus court possible
+3|HRP avec mort fœtale : conduite ?
+= Priorité à la mère
+= Correction de la coagulation et de la volémie
+= Voie basse le plus souvent : rupture des membranes, ocytocine
+= Césarienne si instabilité maternelle
+3|HRP : complications maternelles ?
+= CIVD : fibrinogène, plaquettes
+= Choc hémorragique
+= Hémorragie du post-partum, insuffisance rénale
+= Anti-D si rhésus négatif
+3|Quel est le marqueur biologique le plus utile de la gravité d'un HRP ?
+= Le fibrinogène
+3|Place de l'échographie dans l'HRP ?
+= Faible sensibilité
+= Ne doit pas retarder la décision quand le tableau clinique est évident
+3|Praevia ou HRP : la douleur ?
+= Praevia : absente
+= HRP : brutale, intense, permanente
+3|Praevia ou HRP : l'utérus ?
+= Praevia : souple
+= HRP : dur, hypertonie
+3|Praevia ou HRP : le saignement ?
+= Praevia : rouge, abondant, récidivant
+= HRP : noirâtre, souvent peu abondant
+3|Praevia ou HRP : l'état maternel ?
+= Praevia : proportionnel au saignement
+= HRP : choc disproportionné, CIVD
+3|Praevia ou HRP : le fœtus ?
+= Praevia : RCF souvent normal au début
+= HRP : anomalies du RCF, mort fœtale
+3|Praevia ou HRP : l'échographie ?
+= Praevia : diagnostic (localisation)
+= HRP : souvent peu contributive
+3|Quelle nuance apporter au tableau praevia / HRP ?
+= Les formes atypiques sont fréquentes
+= Un placenta praevia peut aussi se décoller
+4|Définition du vasa praevia ?
+= Des vaisseaux fœtaux devant la présentation
+= Vaisseaux ombilicaux non protégés, passant dans les membranes devant le col
+4|Facteurs de risque du vasa praevia ?
+= Insertion vélamenteuse
+= Placenta bilobé ou cotylédon aberrant
+= Placenta bas inséré
+= FIV
+4|Vasa praevia : que se passe-t-il à la rupture des membranes ?
+= Saignement de sang fœtal
+= Mort fœtale en quelques minutes
+4|Comment fait-on le diagnostic anténatal du vasa praevia ?
+= Échographie endovaginale avec Doppler couleur
+4|Vasa praevia diagnostiqué : conduite ?
+= Césarienne programmée vers 34 – 36 SA, avant le travail
+4|Saignement à la rupture des membranes + RCF pathologique : quel RCF, quelle conduite ?
+= RCF sinusoïdal ou bradycardie
+= Césarienne immédiate
+4|Pourquoi un saignement peu abondant est-il grave dans le vasa praevia ?
+= Il est d'origine fœtale : volémie fœtale à terme ≈ 80 à 100 mL/kg
+= Diagnostiqué en anténatal, survie très élevée
+= Sources : centres de diagnostic prénatal (ex. CH Colmar 2025) ; RCOG
+4|Rupture utérine : terrain, signes, conduite ?
+= Utérus cicatriciel en travail
+= Douleur, anomalies du RCF (bradycardie), perte de la présentation, saignement
+= Césarienne immédiate
+4|Causes cervicales : lesquelles, quel saignement, quoi vérifier ?
+= Ectropion, polype, cervicite
+= Saignement de contact, après rapport ou examen
+= Vérifier le dernier frottis
+4|Début de travail : quel saignement, quels signes, quel statut ?
+= Glaires sanglantes, faible abondance
+= Contractions, modifications cervicales
+= Diagnostic d'élimination
+4|Quelles autres causes, et laquelle ne pas manquer ?
+= Traumatisme, varices, cancer
+= Le cancer du col : rare mais à ne pas manquer
+4|Quand peut-on retenir une cause bénigne ?
+= Seulement après avoir éliminé placenta praevia, HRP et vasa praevia
+= L'échographie et le RCF restent indispensables
+5|Les 6 verbes du rôle de la sage-femme ?
+= Interroger et examiner sans toucher vaginal avant l'échographie
+= Évaluer mère, utérus, fœtus en quelques minutes
+= Alerter obstétricien, anesthésiste, pédiatre sans délai
+= Prévenir : anti-D, corticoïdes, transfert in utero si stable
+= Surveiller les femmes hospitalisées pour placenta praevia
+= Anticiper l'hémorragie du post-partum après la naissance
+5|Pourquoi la méthode de la sage-femme est-elle déterminante ?
+= Elle est souvent la première à recevoir une femme qui saigne
+= Sa méthode (et l'absence de toucher vaginal) conditionne la sécurité de la prise en charge
+5|Les 3 mots clés du cours ?
+= Méthode, échographie, anticipation
+5|Les 5 messages « à retenir » ?
+= Pas de toucher vaginal avant de connaître la position du placenta
+= Praevia : pas de diagnostic définitif avant 18 – 20 SA, confirmation à 32 SA ; césarienne 36 – 37 + 6 SA si recouvrant ou < 20 mm
+= Utérus cicatriciel + praevia : penser accreta, centre expert
+= HRP : douleur, hypertonie, retentissement fœtal ; naissance en urgence
+= Anti-D, corticoïdes, transfert si stable
+5|Avec quel cours faire le lien ?
+= L'hémorragie du post-partum, qui prolonge naturellement celui-ci
+`;
+
+const QTXT=`
+0|Selon le cours, les hémorragies obstétricales en France sont :
++ L'une des premières causes de mortalité maternelle
+- Une cause rare de mortalité maternelle depuis 2012
+- Surtout un problème du 1er trimestre
+- Une cause de morbidité sans mortalité
+! Elles restent l'une des premières causes de mortalité maternelle ; au T3, rapidité et méthode font la différence.
+1|Cas : 33 SA, saignement rouge, dossier sans localisation placentaire. Quel geste est proscrit ?
++ Le toucher vaginal
+- L'examen au spéculum doux
+- L'échographie endovaginale prudente
+- L'enregistrement du RCF
+! Pas de TV tant que le placenta n'est pas localisé : risque d'hémorragie massive sur un praevia. Spéculum doux et écho prudente sont possibles.
+1|Fréquence de l'hématome rétroplacentaire ?
++ ≈ 0,5 à 1 %
+- ≈ 1 grossesse sur 200
+- ≈ 5 %
+- Exceptionnel
+! HRP ≈ 0,5 à 1 % ; c'est le placenta praevia qui touche ≈ 1 grossesse sur 200.
+1|Dans l'évaluation initiale, quel est le bon ordre ?
++ Mère, utérus, fœtus, placenta, contexte
+- Fœtus, mère, placenta, utérus, contexte
+- Contexte, mère, fœtus, utérus, placenta
+- Placenta, fœtus, mère, contexte, utérus
+! Mère (pouls, PA, conscience, saignement) → utérus → fœtus (RCF, MAF) → placenta (écho, dossier) → contexte.
+1|La corticothérapie anténatale est indiquée avant :
++ 34 SA
+- 32 SA
+- 36 SA
+- 37 SA
+! Corticothérapie avant 34 SA ; le sulfate de magnésium, lui, avant 32 SA si naissance imminente.
+1|Le sulfate de magnésium est indiqué :
++ Avant 32 SA si naissance imminente
+- Avant 34 SA systématiquement
+- En cas de rhésus négatif
+- Pour réduire le saignement
+! Neuroprotection : avant 32 SA si naissance imminente.
+1|Quel examen du bilan initial est demandé « selon contexte » ?
++ Le test de Kleihauer
+- La RAI
+- L'hémostase avec fibrinogène
+- Le groupe rhésus
+! NFS, groupe, rhésus, RAI, hémostase avec fibrinogène sont systématiques ; Kleihauer selon contexte.
+1|Le transfert in utero ne doit pas être décidé si :
++ L'état maternel est instable ou la naissance imminente
+- La patiente est rhésus négatif
+- Le terme est inférieur à 34 SA
+- Le placenta est bas inséré
+! Dans ce cas : prise en charge sur place et transfert néonatal.
+1|Le bouchon muqueux du début de travail est :
++ Un diagnostic d'élimination
+- Le diagnostic le plus probable d'emblée
+- Une indication de césarienne
+- Une contre-indication à l'échographie
+! Une cause bénigne ne se retient qu'après avoir éliminé praevia, HRP et vasa praevia.
+2|Le placenta bas inséré se définit par un bord placentaire :
++ À moins de 20 mm de l'orifice interne
+- À moins de 10 mm de l'orifice interne
+- À moins de 50 mm de l'orifice interne
+- Recouvrant l'orifice interne
+! < 20 mm = bas inséré ; recouvre l'orifice interne = praevia (RCOG 2018).
+2|Le diagnostic définitif de placenta praevia n'est pas posé avant :
++ 18 – 20 SA
+- 12 – 14 SA
+- 24 – 26 SA
+- 36 SA
+! Avant 18 – 20 SA, tout diagnostic est provisoire.
+2|À partir de quel terme la confirmation échographique endovaginale est-elle recommandée ?
++ 32 SA
+- 22 SA
+- 28 SA
+- 37 SA
+! Confirmation à 32 SA, puis nouveau contrôle vers 36 SA si le placenta reste bas.
+2|Quel pourcentage des placentas bas insérés au T2 « remontent » avant le terme ?
++ 90 %
+- 50 %
+- 70 %
+- 99 %
+! 90 % : c'est la « migration », due à l'étirement du segment inférieur.
+2|La « migration » placentaire s'explique par :
++ La croissance et l'étirement du segment inférieur
+- Un déplacement réel du placenta vers le fond
+- La résorption des cotylédons bas
+- La rotation de l'utérus
+! Le placenta ne se déplace pas : le segment inférieur s'étire et éloigne le bord du col.
+2|Quel placenta a le moins de chances de « migrer » ?
++ Un placenta recouvrant largement l'orifice au T2
+- Un placenta simplement bas inséré
+- Un placenta latéral
+- Un placenta marginal
+! Un placenta qui recouvre largement l'orifice migre moins qu'un placenta simplement bas inséré.
+2|Après une césarienne, le risque de placenta praevia est environ :
++ Multiplié par 2 à 3
+- Multiplié par 1,2
+- Multiplié par 10
+- Inchangé
+! × 2 à 3, et davantage avec le nombre de césariennes.
+2|Lequel n'est PAS un facteur de risque de placenta praevia cité dans le cours ?
++ Pré-éclampsie
+- Multiparité
+- AMP
+- Grossesse gémellaire
+! La pré-éclampsie est un facteur de l'HRP. Facteurs du praevia : césarienne/chirurgie utérine, multiparité, âge maternel, AMP, tabac, gémellaire, ATCD de praevia.
+2|Dans la classification ancienne, le placenta « marginal » :
++ Affleure l'orifice
+- Est à distance de l'orifice
+- Recouvre partiellement l'orifice
+- Recouvre totalement l'orifice
+! Latéral = à distance ; marginal = affleure ; puis partiellement et totalement recouvrant.
+2|Tableau typique du placenta praevia :
++ Sang rouge, indolore, récidivant, utérus souple
+- Douleur brutale, utérus de bois, sang noirâtre
+- Saignement après rupture des membranes avec RCF sinusoïdal
+- Bradycardie et perte de la présentation en travail
+! Le praevia saigne rouge, sans douleur, souvent à répétition ; présentation haute ou anormale.
+2|Placenta praevia recouvrant, sans saignement : quel accouchement ?
++ Césarienne programmée entre 36 et 37 + 6 SA
+- Césarienne programmée à 34 SA
+- Voie basse à terme
+- Déclenchement à 39 SA
+! Recouvrant ou < 20 mm : césarienne programmée 36 – 37 + 6 SA en général.
+2|Bord placentaire à 25 mm de l'orifice interne :
++ Voie basse possible
+- Césarienne programmée à 36 SA
+- Césarienne en centre expert
+- Hospitalisation jusqu'au terme
+! Bord ≥ 20 mm : voie basse possible, terme selon la situation obstétricale.
+2|Suspicion de spectre accreta : terme de la césarienne programmée en centre expert ?
++ 35 + 0 à 36 + 6 SA
+- 34 – 36 SA
+- 36 – 37 + 6 SA
+- 38 SA
+! Accreta : 35 + 0 à 36 + 6 SA (34 – 36 SA, c'est le vasa praevia).
+2|Hémorragie grave sur placenta praevia à 31 SA :
++ Césarienne en urgence quel que soit le terme
+- Tocolyse puis attente de 34 SA
+- Transfert in utero obligatoire
+- Voie basse après corticothérapie complète
+! Hémorragie grave ou répétée, anomalies du RCF : césarienne en urgence, quel que soit le terme.
+2|La tocolyse dans le placenta praevia :
++ N'a pas d'intérêt démontré pour réduire les saignements
+- Est systématique après un saignement
+- Réduit le risque de récidive hémorragique
+- Est indiquée jusqu'à 37 SA
+! Elle se discute seulement en cas de contractions avant 34 SA, en excluant un HRP.
+2|Le retour à domicile après un saignement sur praevia se discute si la femme est :
++ Stable, informée, entourée, proche de la maternité
+- Rhésus positif et à plus de 34 SA
+- Sous tocolyse orale
+- Primipare
+! Les quatre conditions de la note de la diapositive 13.
+2|Pourquoi le risque d'HPP est-il majoré après un placenta praevia ?
++ Le segment inférieur se contracte mal
+- Le fond utérin est atone
+- La CIVD est constante
+- L'ocytocine est contre-indiquée
+! Le segment inférieur saigne : surveillance rapprochée, protocole HPP, acide tranexamique.
+2|Accreta, increta, percreta sont classés selon :
++ La profondeur de l'invasion
+- La surface du placenta
+- Le terme de découverte
+- Le nombre de cicatrices
+! Adhérence anormale par absence de décidue entre villosités et myomètre ; classée selon la profondeur.
+2|Lequel n'est PAS un signe échographique d'accreta cité ?
++ Calcifications placentaires
+- Lacunes placentaires
+- Perte du liseré clair
+- Irrégularité vésicale
+! Signes : lacunes, perte du liseré clair, hypervascularisation, irrégularité vésicale ; IRM en complément.
+2|Accreta découvert : quelle attitude est à proscrire ?
++ Tenter de décoller le placenta
+- Prise en charge en centre expert
+- Traitement conservateur
+- Hystérectomie
+! Ne pas tenter de décoller le placenta.
+2|Quels spécialistes composent l'équipe du spectre accreta ?
++ Obstétricien, anesthésiste, radiologue, urologue
+- Obstétricien, pédiatre, cardiologue, psychologue
+- Sage-femme, généraliste, radiologue, chirurgien digestif
+- Anesthésiste, néphrologue, hématologue, urologue
+! Équipe pluridisciplinaire en centre expert.
+3|Cas : femme pré-éclamptique, douleur brutale permanente, utérus de bois, sang noirâtre, choc. Diagnostic ?
++ Hématome rétroplacentaire
+- Placenta praevia
+- Vasa praevia
+- Ectropion
+! Douleur, hypertonie, saignement noirâtre, choc disproportionné : HRP.
+3|Dans l'HRP, le marqueur biologique le plus utile de gravité est :
++ Le fibrinogène
+- L'hémoglobine
+- Les plaquettes seules
+- La CRP
+! Le fibrinogène reflète la CIVD.
+3|HRP avec fœtus vivant et viable, RCF anormal, pas de naissance imminente :
++ Césarienne en urgence
+- Voie basse avec ocytocine
+- Échographie de confirmation avant toute décision
+- Corticothérapie puis surveillance
+! Naissance immédiate, délai décision-naissance le plus court possible.
+3|HRP avec mort fœtale, mère stable :
++ Priorité à la mère, voie basse le plus souvent
+- Césarienne systématique
+- Attente du travail spontané sans correction
+- Transfert in utero
+! Corriger coagulation et volémie ; rupture des membranes, ocytocine ; césarienne si instabilité maternelle.
+3|Place de l'échographie dans l'HRP :
++ Faible sensibilité, ne doit pas retarder la décision
+- Examen de référence indispensable
+- Toujours diagnostique
+- Contre-indiquée
+! Quand le tableau clinique est évident, on n'attend pas l'écho.
+3|Dans l'HRP, le saignement visible :
++ Sous-estime la perte réelle
+- Reflète exactement la perte
+- Surestime la perte
+- Est toujours abondant
+! L'hématome est intra-utérin, d'où un choc disproportionné.
+3|Lequel n'est PAS un facteur de l'HRP ?
++ Multiparité
+- Cocaïne
+- Décompression brutale (hydramnios)
+- Traumatisme abdominal
+! Facteurs HRP : pré-éclampsie, HTA, traumatisme, tabac, cocaïne, ATCD d'HRP, rupture des membranes, décompression brutale.
+4|Cas : rupture des membranes, saignement modéré, RCF sinusoïdal. Diagnostic et conduite ?
++ Vasa praevia : césarienne immédiate
+- HRP : voie basse avec ocytocine
+- Placenta praevia : tocolyse
+- Glaires sanglantes : surveillance
+! Saignement à la rupture + RCF pathologique (sinusoïdal, bradycardie) : césarienne immédiate.
+4|Le diagnostic anténatal du vasa praevia repose sur :
++ L'échographie endovaginale avec Doppler couleur
+- L'IRM
+- Le test de Kleihauer
+- L'amnioscopie
+! Dépister pour prévenir : le diagnostic anténatal transforme le pronostic.
+4|Vasa praevia diagnostiqué : césarienne programmée vers :
++ 34 – 36 SA, avant le travail
+- 36 – 37 + 6 SA
+- 35 + 0 à 36 + 6 SA
+- 39 SA
+! Avant le travail, pour éviter la rupture des membranes.
+4|Volémie d'un fœtus à terme selon le cours ?
++ ≈ 80 à 100 mL/kg
+- ≈ 40 à 50 mL/kg
+- ≈ 150 mL/kg
+- ≈ 250 mL/kg
+! D'où la gravité d'un saignement fœtal même peu abondant.
+4|Lequel n'est PAS un facteur de risque de vasa praevia ?
++ Pré-éclampsie
+- Insertion vélamenteuse
+- Placenta bilobé ou cotylédon aberrant
+- FIV
+! Facteurs : insertion vélamenteuse, placenta bilobé/cotylédon aberrant, placenta bas inséré, FIV.
+4|Rupture utérine : terrain typique ?
++ Utérus cicatriciel en travail
+- Primigeste à 30 SA
+- Placenta praevia asymptomatique
+- Grossesse gémellaire hors travail
+! Douleur, bradycardie, perte de la présentation, saignement : césarienne immédiate.
+4|Saignement de contact après un rapport : que vérifier ?
++ Le dernier frottis
+- La glycémie
+- Le test de Kleihauer
+- Le Doppler ombilical
+! Causes cervicales (ectropion, polype, cervicite) ; un cancer du col est rare mais à ne pas manquer.
+5|Qui la sage-femme doit-elle alerter sans délai ?
++ Obstétricien, anesthésiste, pédiatre
+- Obstétricien seul
+- Médecin traitant
+- Radiologue et biologiste
+! Alerter fait partie des 6 verbes : interroger, évaluer, alerter, prévenir, surveiller, anticiper.
+5|Les trois mots clés du cours :
++ Méthode, échographie, anticipation
+- Rapidité, toucher vaginal, transfert
+- Repos, tocolyse, fer
+- Doppler, IRM, césarienne
+! Métrorragies du 3e trimestre : méthode, échographie, anticipation.
+`;
+
+const parseCards=t=>{const out=[];for(const l of t.trim().split('\n')){const m=l.match(/^(\d)\|(.*)$/);if(m)out.push({id:out.length,p:+m[1],q:m[2],a:[]});else if(l.startsWith('= '))out[out.length-1].a.push(l.slice(2))}return out};
+const parseQ=t=>{const out=[];for(const l of t.trim().split('\n')){const m=l.match(/^(\d)\|(.*)$/);if(m)out.push({id:out.length,p:+m[1],q:m[2],o:[],c:'',e:''});else{const x=out[out.length-1];if(l.startsWith('+ ')){x.c=l.slice(2);x.o.push(x.c)}else if(l.startsWith('- '))x.o.push(l.slice(2));else if(l.startsWith('! '))x.e=l.slice(2)}}return out};
+const CARDS=parseCards(CARDTXT),QS=parseQ(QTXT);
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const inl=s=>esc(s).replace(/\[\[(.+?)\]\]/g,'<span class="b" tabindex="0" role="button">$1</span>');
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* schéma */
+const pt=(t,rx,ry)=>{const r=t*Math.PI/180;return[(60+rx*Math.cos(r)).toFixed(1),(62+ry*Math.sin(r)).toFixed(1)]};
+const arc=(a,b)=>{const p=pt(a,33,39),q=pt(b,33,39);return'<path class="pl" d="M'+p+' A33 39 0 '+(b-a>180?1:0)+' 1 '+q+'"/>'};
+const uterus=(a,b,mark)=>'<svg viewBox="0 0 120 150" aria-hidden="true"><ellipse class="ut" cx="60" cy="62" rx="50" ry="56"/><rect class="ut" x="47" y="100" width="26" height="44" rx="6"/><ellipse class="cav" cx="60" cy="62" rx="40" ry="45"/><line class="canal" x1="60" y1="104" x2="60" y2="146"/>'+arc(a,b)+(mark?'<line class="mk" x1="'+pt(b,33,39)[0]+'" y1="'+pt(b,33,39)[1]+'" x2="60" y2="106"/>':'')+'<circle class="oi" cx="60" cy="106" r="3"/></svg>';
+const FIG='<figure><div class="fig3"><div>'+uterus(-145,-35)+'Insertion haute, loin du col</div><div>'+uterus(-15,62,1)+'Bas inséré : bord à moins de 20 mm de l\'orifice interne</div><div>'+uterus(35,145)+'Praevia : recouvre l\'orifice interne</div></div><figcaption>Schéma ajouté pour mémoriser (pas une diapositive du cours). Point noir : orifice interne du col ; trait rouge : placenta.</figcaption></figure>';
+
+/* cours */
+const body=src=>{let h='',ul=[],tb=[];
+ const flush=()=>{if(ul.length){h+='<ul>'+ul.map(x=>'<li>'+inl(x)+'</li>').join('')+'</ul>';ul=[]}
+  if(tb.length){const rows=tb.map(r=>r.split('|').slice(1,-1).map(c=>c.trim()));h+='<div class="scroll"><table class="stack"><thead><tr>'+rows[0].map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.slice(1).map(r=>'<tr>'+r.map((c,i)=>i?'<td data-l="'+esc(rows[0][i])+'">'+inl(c)+'</td>':'<th scope="row">'+inl(c)+'</th>').join('')+'</tr>').join('')+'</tbody></table></div>';tb=[]}};
+ for(const raw of src.trim().split('\n')){const l=raw.trim();if(!l)continue;
+  if(l.startsWith('- ')){if(tb.length)flush();ul.push(l.slice(2));continue}
+  if(l.startsWith('|')){if(ul.length)flush();tb.push(l);continue}
+  flush();
+  if(l.startsWith('## ')){const [a,b]=l.slice(3).split(' — ');h+='<h4>'+inl(a)+(b?' · <span>'+inl(b)+'</span>':'')+'</h4>'}
+  else if(l.startsWith('! '))h+='<p class="key">'+inl(l.slice(2))+'</p>';
+  else if(l.startsWith('? '))h+='<div class="note"><b>Note du cours</b><p>'+inl(l.slice(2))+'</p></div>';
+  else if(l.startsWith('@ '))h+='<p class="src">'+inl(l.slice(2))+'</p>';
+  else if(l==='%classif')h+=FIG;
+  else h+='<p>'+inl(l)+'</p>'}
+ flush();return h};
+const course=$('#course');
+course.innerHTML=PARTS.map((P,pi)=>'<h2 class="part" id="part'+pi+'">'+esc(P)+'</h2>'+SLIDES.filter(s=>s.p===pi).map(s=>'<article class="slide"><h3>'+esc(s.t)+'<small>Diapositive '+s.n+'</small></h3>'+body(s.b)+'</article>').join('')).join('');
+$('#pNav').innerHTML=SHORT.map((s,i)=>'<button class="chip" data-go="'+i+'">'+esc(s)+'</button>').join('');
+$('#pNav').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)document.getElementById('part'+b.dataset.go).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})});
+const blanks=()=>course.querySelectorAll('.b');
+const tcount=()=>{const all=blanks().length,on=course.querySelectorAll('.b.on').length;$('#tCount').textContent=course.classList.contains('trous')?on+' / '+all+' trous révélés':all+' notions clés surlignées'};
+const toggleB=el=>{if(course.classList.contains('trous')){el.classList.toggle('on');tcount()}};
+course.addEventListener('click',e=>{const b=e.target.closest('.b');if(b)toggleB(b)});
+course.addEventListener('keydown',e=>{const b=e.target.closest('.b');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggleB(b)}});
+const setMode=t=>{course.classList.toggle('trous',t);$('#mTrou').setAttribute('aria-pressed',t);$('#mLect').setAttribute('aria-pressed',!t);$('#revAll').hidden=!t;$('#hideAll').hidden=!t;tcount();store.set('mt3mode',t)};
+$('#mTrou').onclick=()=>setMode(true);$('#mLect').onclick=()=>setMode(false);
+$('#revAll').onclick=()=>{blanks().forEach(b=>b.classList.add('on'));tcount()};
+$('#hideAll').onclick=()=>{blanks().forEach(b=>b.classList.remove('on'));tcount()};
+setMode(store.get('mt3mode',true));
+
+/* cartes */
+let known=store.get('mt3k',{}),cf=store.get('mt3cf','all'),deck=[],pos=0,flip=false;
+const meters=()=>{const k=Object.values(known).filter(v=>v==='k').length;$('#mK').textContent=k;$('#mT').textContent=CARDS.length;$('#mKb').style.width=(100*k/CARDS.length)+'%';const best=store.get('mt3best',null);$('#mQ').textContent=best==null?'–':best+' %';$('#mQb').style.width=(best||0)+'%'};
+const cFilters=[['all','Toutes'],['new','Jamais vues'],['r','À revoir']].concat(SHORT.map((s,i)=>[String(i),s]));
+const drawCF=()=>{$('#cFilt').innerHTML=cFilters.map(([k,l])=>'<button class="chip" data-f="'+k+'" aria-pressed="'+(cf===k)+'">'+esc(l)+'</button>').join('')+'<button class="chip" id="cMix">Mélanger</button>'};
+const build=(mix)=>{deck=CARDS.filter(c=>cf==='all'||(cf==='new'&&!known[c.id])||(cf==='r'&&known[c.id]==='r')||String(c.p)===cf).map(c=>c.id);if(mix)deck=shuf(deck);pos=0;flip=false;showCard()};
+const showCard=()=>{const A=$('#cArea');
+ if(!deck.length){A.innerHTML='<div class="done"><h2>Aucune carte ici</h2><p class="info">'+(cf==='r'?'Rien à revoir pour l\'instant.':'Toutes les cartes de ce filtre ont déjà été vues.')+'</p><button class="btn main" data-f="all">Voir toutes les cartes</button></div>';return}
+ if(pos>=deck.length){const k=deck.filter(i=>known[i]==='k').length,r=deck.length-k;A.innerHTML='<div class="done"><h2>Paquet terminé</h2><p>'+k+' sues · '+r+' à revoir</p><div class="row" style="justify-content:center"><button class="btn main" id="again">Recommencer mélangé</button>'+(r?'<button class="btn" data-f="r">Revoir les '+r+' à revoir</button>':'')+'</div></div>';return}
+ const c=CARDS[deck[pos]],st=known[c.id];
+ A.innerHTML='<div class="card in" id="card" tabindex="0" role="button" aria-label="Retourner la carte"><div class="tag"><span>'+esc(SHORT[c.p])+'</span><span>'+(pos+1)+' / '+deck.length+(st?' · '+(st==='k'?'sue':'à revoir'):'')+'</span></div><div class="q">'+esc(c.q)+'</div>'+(flip?'<div class="a"><ul>'+c.a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'<div class="hint">Récite ta réponse à voix haute, puis touche la carte pour vérifier.</div>')+'</div>'+
+ (flip?'<div class="row split"><button class="btn no" id="cR">À revoir</button><button class="btn ok" id="cK">Je savais</button></div>':'<div class="row split"><button class="btn" id="cPrev"'+(pos?'':' disabled')+'>Précédente</button><button class="btn main" id="cFlip">Voir la réponse</button></div>')};
+const mark=v=>{known[deck[pos]]=v;store.set('mt3k',known);meters();pos++;flip=false;showCard()};
+$('#v-cartes').addEventListener('click',e=>{const t=e.target;
+ const f=t.closest('[data-f]');if(f){cf=f.dataset.f;store.set('mt3cf',cf);drawCF();build(false);return}
+ if(t.id==='cMix'||t.id==='again'){build(true);return}
+ if(t.closest('#card')||t.id==='cFlip'){flip=!flip;showCard();return}
+ if(t.id==='cK')mark('k');else if(t.id==='cR')mark('r');else if(t.id==='cPrev'&&pos>0){pos--;flip=false;showCard()}});
+document.addEventListener('keydown',e=>{if($('#v-cartes').hidden||e.target.matches('input,textarea'))return;if(e.key===' '&&e.target.id!=='cK'&&e.target.id!=='cR'){if(pos<deck.length){e.preventDefault();flip=!flip;showCard()}}else if(flip&&e.key==='ArrowRight')mark('k');else if(flip&&e.key==='ArrowLeft')mark('r')});
+
+/* quiz */
+let qf='all',qd=[],qi=0,score=0,miss=[],opts=[];
+const qFilters=[['all','Quiz complet']].concat(SHORT.map((s,i)=>[String(i),s]));
+const drawQF=()=>{$('#qFilt').innerHTML=qFilters.map(([k,l])=>'<button class="chip" data-q="'+k+'" aria-pressed="'+(qf===k)+'">'+esc(l)+'</button>').join('')};
+const startQ=list=>{qd=shuf(list);qi=0;score=0;miss=[];showQ()};
+const showQ=()=>{const A=$('#qArea');
+ if(qi>=qd.length){const pc=Math.round(100*score/qd.length);if(qf==='all'&&qd.length===QS.length){const b=store.get('mt3best',null);if(b==null||pc>b)store.set('mt3best',pc);meters()}
+  A.innerHTML='<div class="qbox qend"><h2>'+score+' / '+qd.length+' · '+pc+' %</h2><p class="info">'+(miss.length?'Questions à retravailler :':'Sans faute.')+'</p>'+(miss.length?'<ul class="miss">'+miss.map(i=>'<li><b>'+esc(QS[i].q)+'</b><br>'+esc(QS[i].c)+'</li>').join('')+'</ul>':'')+'<div class="row" style="margin-top:16px">'+(miss.length?'<button class="btn main" id="qMiss">Refaire mes erreurs</button>':'')+'<button class="btn" id="qNew">Nouveau quiz</button></div></div>';return}
+ const q=qd[qi];opts=shuf(q.o);
+ A.innerHTML='<div class="qbox"><div class="qhead"><span>'+esc(SHORT[q.p])+'</span><span>Question '+(qi+1)+' / '+qd.length+' · score '+score+'</span></div><div class="qprog"><i style="width:'+(100*qi/qd.length)+'%"></i></div><div class="q">'+esc(q.q)+'</div><div class="opts">'+opts.map((o,i)=>'<button class="opt" data-o="'+i+'">'+esc(o)+'</button>').join('')+'</div><div id="qFb"></div></div>'};
+$('#v-quiz').addEventListener('click',e=>{const t=e.target;
+ const f=t.closest('[data-q]');if(f){qf=f.dataset.q;drawQF();startQ(QS.filter(q=>qf==='all'||String(q.p)===qf));return}
+ const o=t.closest('[data-o]');if(o&&!o.disabled){const q=qd[qi],ok=opts[+o.dataset.o]===q.c;if(ok)score++;else miss.push(q.id);
+  document.querySelectorAll('.opt').forEach((b,i)=>{b.disabled=true;if(opts[i]===q.c)b.classList.add('good')});if(!ok)o.classList.add('wrong');
+  $('#qFb').innerHTML='<div class="expl '+(ok?'okx':'badx')+'"><b>'+(ok?'Juste !':'Faux.')+'</b> '+(ok?'':'Bonne réponse : '+esc(q.c)+'. ')+esc(q.e)+'</div><div class="row" style="margin-top:14px"><button class="btn main" id="qNext">'+(qi+1<qd.length?'Question suivante':'Voir mon score')+'</button></div>';$('#qNext').focus();return}
+ if(t.id==='qNext'){qi++;showQ()}else if(t.id==='qMiss'){startQ(miss.map(i=>QS[i]))}else if(t.id==='qNew'){startQ(QS.filter(q=>qf==='all'||String(q.p)===qf))}});
+
+/* ================= JEUX ================= */
+const nz=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const lev=(a,b)=>{let d=Array.from({length:b.length+1},(_,j)=>j);for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]};
+const GA=$('#gArea');
+const resetG=()=>{GA.onclick=GA.oninput=GA.onkeydown=GA.onsubmit=GA.onchange=null};
+const nextBtn=more=>'<div class="row" style="margin-top:14px"><button class="btn main" id="gNext">'+(more?'Suivante':'Voir mon score')+'</button></div>';
+const endHTML=(sc,n,lis)=>'<div class="qbox qend"><h2>'+sc+' / '+n+' · '+Math.round(100*sc/n)+' %</h2><p class="info">'+(lis?'À retravailler :':'Sans faute, bravo.')+'</p>'+(lis?'<ul class="miss">'+lis+'</ul>':'')+'<div class="row" style="margin-top:16px">'+(lis?'<button class="btn main" id="gMiss">Refaire mes erreurs</button>':'')+'<button class="btn" id="gAgain">Recommencer</button></div></div>';
+
+const VF=[
+['L\'échographie endovaginale est possible sur un placenta praevia, si la sonde n\'entre pas dans le col.','Vrai','Elle est sûre si elle est prudente : la sonde n\'entre pas dans le col et reste à distance du placenta.'],
+['Un toucher vaginal est acceptable si le saignement est minime.','Faux','Pas de toucher vaginal tant que la localisation du placenta n\'est pas connue, quelle que soit l\'abondance.'],
+['Un « placenta bas inséré » à 22 SA impose une césarienne.','Faux','C\'est un diagnostic provisoire : 90 % des placentas bas du T2 « remontent ».'],
+['Le placenta ne se déplace pas réellement pendant la grossesse.','Vrai','C\'est le segment inférieur qui s\'étire et éloigne le bord placentaire du col.'],
+['La tocolyse réduit les saignements du placenta praevia.','Faux','Pas d\'intérêt démontré ; elle se discute si contractions avant 34 SA, en excluant un HRP.'],
+['Un placenta praevia peut aussi se décoller.','Vrai','Le tableau praevia / HRP est à nuancer : les formes atypiques sont fréquentes.'],
+['Dans l\'HRP, l\'abondance du saignement visible reflète la perte réelle.','Faux','L\'hématome est intra-utérin : le saignement visible sous-estime la perte réelle.'],
+['L\'échographie ne doit pas retarder la décision dans un HRP cliniquement évident.','Vrai','Elle a une faible sensibilité pour l\'HRP.'],
+['HRP avec mort fœtale : la césarienne est systématique.','Faux','Priorité à la mère, voie basse le plus souvent ; césarienne si instabilité maternelle.'],
+['Le fibrinogène est le marqueur biologique le plus utile de la gravité d\'un HRP.','Vrai','Il reflète la CIVD.'],
+['Un placenta praevia asymptomatique doit être hospitalisé jusqu\'à l\'accouchement.','Faux','Suivi obstétrical simple, pas d\'hospitalisation systématique.'],
+['Un bord placentaire à 20 mm ou plus de l\'orifice interne permet une voie basse.','Vrai','Bord ≥ 20 mm : voie basse possible.'],
+['Devant un accreta, on peut tenter de décoller prudemment le placenta.','Faux','Ne jamais tenter de décoller le placenta.'],
+['Le diagnostic anténatal du spectre accreta améliore le pronostic.','Vrai','Diagnostic anténatal = meilleur pronostic.'],
+['Le saignement du vasa praevia est d\'origine maternelle.','Faux','Il est d\'origine fœtale (volémie fœtale ≈ 80 à 100 mL/kg).'],
+['Dans le vasa praevia, la mort fœtale peut survenir en quelques minutes.','Vrai','À la rupture des membranes, le saignement est fœtal.'],
+['La corticothérapie anténatale est indiquée jusqu\'à 37 SA.','Faux','Avant 34 SA.'],
+['On ne décide pas de transfert in utero si la naissance est imminente.','Vrai','Ni si la mère est instable : prise en charge sur place et transfert néonatal.'],
+['Il existe une recommandation française récente spécifique au placenta praevia.','Faux','Aucune identifiée : adapter aux protocoles du service.'],
+['Les glaires sanglantes du début de travail sont un diagnostic d\'élimination.','Vrai','On ne retient une cause bénigne qu\'après avoir éliminé praevia, HRP et vasa praevia.'],
+['Après un placenta praevia, le segment inférieur se contracte bien.','Faux','Il se contracte mal : risque d\'hémorragie du post-partum.'],
+['La classification en millimètres est plus reproductible que l\'ancienne.','Vrai','Et elle guide directement le mode d\'accouchement.'],
+['On peut poser un diagnostic définitif de placenta praevia à 12 SA.','Faux','Pas de diagnostic définitif avant 18 – 20 SA.'],
+['Un cancer du col est rare mais à ne pas manquer devant un saignement.','Vrai','Penser au frottis.'],
+['Le placenta praevia s\'accompagne typiquement d\'une douleur brutale.','Faux','Le praevia est indolore ; la douleur brutale évoque l\'HRP.'],
+['Le risque de placenta praevia augmente avec le nombre de césariennes.','Vrai','× 2 à 3 après une césarienne, davantage avec le nombre.']
+].map(([q,c,e])=>({q,c,e}));
+
+const WHOC=['Placenta praevia','HRP','Vasa praevia','Rupture utérine','Cause cervicale','Début de travail'];
+const WHO=[
+['Saignement de sang rouge, indolore, récidivant',0,'Tableau typique du praevia.'],
+['Utérus dur « de bois »',1,'Hypertonie de l\'HRP.'],
+['Métrorragies noirâtres, parfois absentes ou faibles',1,'L\'hématome reste en partie intra-utérin.'],
+['Choc disproportionné au saignement visible',1,'Le saignement visible sous-estime la perte.'],
+['Saignement à la rupture des membranes avec RCF sinusoïdal',2,'Hémorragie fœtale : césarienne immédiate.'],
+['Insertion vélamenteuse du cordon',2,'Facteur de risque de vasa praevia.'],
+['Présentation haute ou anormale (siège, transverse)',0,'Le placenta occupe le segment inférieur.'],
+['Utérus souple, RCF normal au début',0,'Contraste classique avec l\'HRP.'],
+['L\'échographie fait le diagnostic par la localisation',0,'Pour l\'HRP, elle est souvent peu contributive.'],
+['L\'échographie est souvent peu contributive',1,'Faible sensibilité : elle ne doit pas retarder la décision.'],
+['Utérus cicatriciel en travail, perte de la présentation',3,'Césarienne immédiate.'],
+['Douleur, bradycardie fœtale et saignement en travail sur utérus cicatriciel',3,'Rupture utérine : césarienne immédiate.'],
+['Facteurs : pré-éclampsie, HTA',1,'Premiers facteurs cités de l\'HRP.'],
+['Facteur : décompression brutale (hydramnios, gémellaire)',1,'Facteur d\'HRP.'],
+['Facteurs : multiparité, AMP, antécédent de césarienne',0,'Facteurs de risque du praevia.'],
+['Mort fœtale en quelques minutes après la rupture des membranes',2,'Saignement de sang fœtal.'],
+['Diagnostic anténatal par échographie endovaginale avec Doppler couleur',2,'Dépister pour prévenir.'],
+['Saignement de contact après un rapport, ectropion',4,'Vérifier le dernier frottis.'],
+['Polype, cervicite',4,'Causes cervicales, à retenir après avoir éliminé les causes graves.'],
+['Glaires sanglantes, contractions, modifications cervicales',5,'Diagnostic d\'élimination.'],
+['CIVD : fibrinogène et plaquettes à surveiller',1,'Complication maternelle de l\'HRP.'],
+['Césarienne programmée vers 34 – 36 SA, avant le travail',2,'Conduite si vasa praevia diagnostiqué.'],
+['Facteurs : cocaïne, traumatisme abdominal',1,'Facteurs d\'HRP.'],
+['Césarienne programmée en général entre 36 et 37 + 6 SA',0,'Si recouvrant ou bord < 20 mm.']
+].map(([q,k,e])=>({q,c:WHOC[k],e}));
+
+const PAIRS=[
+{t:'Les seuils',p:[['Corticothérapie anténatale','Avant 34 SA'],['Sulfate de magnésium','Avant 32 SA si naissance imminente'],['Placenta bas inséré','Bord à moins de 20 mm de l\'orifice interne'],['Diagnostic définitif','Pas avant 18 – 20 SA'],['Confirmation endovaginale','32 SA'],['Placentas bas du T2 qui remontent','90 %']]},
+{t:'Les termes',p:[['Praevia recouvrant','36 à 37 + 6 SA'],['Suspicion d\'accreta','35 + 0 à 36 + 6 SA'],['Vasa praevia','34 – 36 SA, avant le travail'],['Hémorragie grave ou répétée','Quel que soit le terme'],['Bord ≥ 20 mm','Voie basse possible'],['HRP, fœtus vivant et viable','Césarienne en urgence le plus souvent']]},
+{t:'Les fréquences',p:[['Placenta praevia','≈ 1 grossesse sur 200'],['Hématome rétroplacentaire','≈ 0,5 à 1 %'],['Risque de praevia après césarienne','× 2 à 3'],['Volémie fœtale à terme','≈ 80 à 100 mL/kg'],['Vasa praevia','Rare'],['Causes cervicales, début de travail','Fréquentes, le plus souvent bénignes']]},
+{t:'Les sources',p:[['RCOG Green-top 27a, 2018','Placenta praevia et spectre accreta'],['FIGO 2018','Spectre accreta'],['HAS 2012','Transferts en urgence'],['CNGOF','Hémorragies et allo-immunisation'],['SOGC, JOGC 2020','Moment du diagnostic, migration'],['CH Colmar 2025','Vasa praevia']]},
+{t:'Accreta',p:[['Accreta, increta, percreta','Selon la profondeur'],['Absence de décidue','Entre villosités et myomètre'],['Facteur majeur','Praevia sur utérus cicatriciel'],['Signe échographique','Perte du liseré clair'],['En complément de l\'écho','IRM'],['À ne jamais faire','Décoller le placenta']]},
+{t:'Premiers gestes',p:[['Saignement abondant','Deux voies veineuses de bon calibre'],['Selon contexte','Test de Kleihauer'],['Rhésus négatif','Immunoglobulines anti-D'],['Situation stable','Transfert in utero'],['Mère instable ou naissance imminente','Prise en charge sur place, transfert néonatal'],['Appel précoce','Anesthésiste et obstétricien']]}
+];
+
+const ORDERS=[
+{t:'Évaluation initiale : remets les 5 temps dans l\'ordre',s:['Mère','Utérus','Fœtus','Placenta','Contexte'],e:'Mère (pouls, PA, conscience, saignement), utérus, fœtus (RCF, mouvements actifs), placenta (écho, dossier), contexte (terme, cicatrice, HTA, traumatisme, rhésus).'},
+{t:'Suivi d\'un placenta bas : remets les étapes dans l\'ordre',s:['Avant 18 – 20 SA : aucun diagnostic définitif','18 – 20 SA : diagnostic provisoire, à revoir','32 SA : confirmation par voie endovaginale','36 SA : nouveau contrôle si toujours bas','36 à 37 + 6 SA : césarienne programmée si recouvrant ou < 20 mm'],e:'Et en cas de saignement : échographie sans attendre 32 SA.'},
+{t:'Classification ancienne : du plus éloigné au plus recouvrant',s:['Latéral','Marginal','Partiellement recouvrant','Totalement recouvrant'],e:'Latéral à distance de l\'orifice, marginal qui l\'affleure, puis partiellement et totalement recouvrant.'},
+{t:'Rôle de la sage-femme : les 6 verbes dans l\'ordre du cours',s:['Interroger','Évaluer','Alerter','Prévenir','Surveiller','Anticiper'],e:'Interroger sans TV, évaluer mère-utérus-fœtus, alerter, prévenir (anti-D, corticoïdes, transfert), surveiller, anticiper l\'HPP.'},
+{t:'Spectre accreta : du moins au plus profond',s:['Accreta','Increta','Percreta'],e:'Classés selon la profondeur de l\'adhérence.'},
+{t:'Césariennes programmées : du terme le plus précoce au plus tardif',s:['Vasa praevia : 34 – 36 SA','Spectre accreta : 35 + 0 à 36 + 6 SA','Praevia recouvrant : 36 à 37 + 6 SA'],e:'34, puis 35, puis 36 SA.'}
+];
+
+const TYP=`Avant combien de SA fait-on la corticothérapie anténatale ?|34 SA|34
+Avant combien de SA donne-t-on le sulfate de magnésium si la naissance est imminente ?|32 SA|32
+Placenta bas inséré : bord à moins de combien de mm de l'orifice interne ?|20 mm|20
+Quel pourcentage des placentas bas du T2 « remontent » ?|90 %|90
+Quel test est demandé « selon contexte » dans le bilan ?|Kleihauer|kleihauer
+Quel marqueur biologique reflète le mieux la gravité d'un HRP ?|Fibrinogène|fibrinogene
+Quel examen est interdit tant que le placenta n'est pas localisé ?|Toucher vaginal|toucher vaginal;tv
+À quel terme fait-on la confirmation échographique endovaginale ?|32 SA|32
+Volémie d'un fœtus à terme (en mL/kg) ?|80 à 100 mL/kg|80 a 100;80100;80 100
+Quelle couche est absente dans le spectre accreta ?|Décidue|decidue
+Quel examen complète l'échographie dans l'accreta ?|IRM|irm
+Quel acide fait partie du protocole HPP ?|Acide tranexamique|tranexamique
+Quelle insertion du cordon favorise le vasa praevia ?|Vélamenteuse|velamenteuse
+Quel aspect du RCF évoque l'hémorragie fœtale du vasa praevia ?|Sinusoïdal|sinusoidal
+Couleur des métrorragies de l'HRP ?|Noirâtres|noiratre;noiratres;noir;noires
+L'utérus de l'HRP est « de … » ?|Bois|bois
+Couleur du saignement du placenta praevia ?|Rouge|rouge
+Que donne-t-on si la patiente est rhésus négatif ?|Immunoglobulines anti-D|anti d;antid;immunoglobulines anti d
+Quel segment s'étire au 3e trimestre ?|Le segment inférieur|inferieur;segment inferieur
+Les glaires sanglantes sont un diagnostic d'… ?|Élimination|elimination
+Quel examen vérifier devant une cause cervicale ?|Le frottis|frottis
+Classification ancienne : comment s'appelle le placenta qui affleure l'orifice ?|Marginal|marginal
+Classification ancienne : comment s'appelle le placenta à distance de l'orifice ?|Latéral|lateral
+Quelle complication de la coagulation guette l'HRP (sigle) ?|CIVD|civd
+Équipe accreta : obstétricien, anesthésiste, radiologue et … ?|Urologue|urologue
+Les 3 mots clés : méthode, échographie et … ?|Anticipation|anticipation
+Facteur majeur du spectre accreta ?|Placenta praevia sur utérus cicatriciel|cicatriciel;uterus cicatriciel
+Quel organe montre une irrégularité à l'écho dans l'accreta ?|La vessie|vessie;vesical;vesicale
+Mode d'accouchement d'un vasa praevia diagnostiqué ?|Césarienne programmée (34 – 36 SA)|cesarienne
+Terrain typique de la rupture utérine ?|Utérus cicatriciel en travail|cicatriciel;uterus cicatriciel`.split('\n').map(l=>{const [q,d,a]=l.split('|');return{q,d,acc:a.split(';').map(nz)}});
+
+const CW=[
+{t:'Introduction et causes',s:'1 à 4',w:[['RCOG','Société savante britannique du Green-top 27a (2018)'],['FIGO','Recommandations sur le spectre accreta'],['CNGOF','Recommandations françaises sur l\'HPP et l\'allo-immunisation'],['MORTALITE','Les hémorragies obstétricales en sont l\'une des premières causes maternelles'],['PRAEVIA','Placenta … : ≈ 1 grossesse sur 200'],['CHOC','Avec mort fœtale et CIVD, gravité de l\'HRP'],['RARE','Fréquence du vasa praevia'],['BENIGNES','Les causes cervicales le sont le plus souvent'],['URGENCE','Ce qu\'est une métrorragie du T3 jusqu\'à preuve du contraire'],['POLYPE','Cause locale de saignement'],['CERVICITE','Cause locale de saignement, inflammatoire du col'],['TRAUMATISME','Cause locale de saignement'],['ELIMINATION','Le bouchon muqueux est un diagnostic d\'…'],['METHODE','Avec la rapidité, elle fait la différence au T3']]},
+{t:'Évaluation initiale',s:'5',w:[['MERE','Premier temps de l\'évaluation'],['UTERUS','Deuxième temps de l\'évaluation'],['FOETUS','Troisième temps (écrit sans ligature)'],['PLACENTA','Quatrième temps : sa localisation'],['CONTEXTE','Cinquième temps de l\'évaluation'],['POULS','Constante maternelle, avec la PA'],['CONSCIENCE','État maternel à évaluer'],['HYPERTONIE','Signe utérin recherché'],['CONTRACTIONS','Signe utérin recherché'],['RCF','À enregistrer immédiatement'],['DOSSIER','Avec l\'échographie, renseigne la place du placenta'],['RHESUS','Élément du contexte'],['HTA','Élément du contexte (sigle)'],['SPECULUM','Examen doux possible pour voir l\'origine du saignement'],['MASSIVE','Hémorragie que peut déclencher un TV sur praevia'],['VAGINALE','Voie idéale de l\'échographie']]},
+{t:'Premiers gestes',s:'6',w:[['VOIES','Deux … veineuses de bon calibre'],['NFS','Numération à prélever (sigle)'],['RAI','Recherche d\'agglutinines irrégulières (sigle)'],['FIBRINOGENE','Dosé avec l\'hémostase'],['KLEIHAUER','Test demandé selon contexte'],['CORTICOTHERAPIE','Anténatale, avant 34 SA'],['MAGNESIUM','Sulfate de … avant 32 SA si naissance imminente'],['ANTID','Immunoglobulines … si rhésus négatif (sans tiret)'],['TRANSFERT','In utero vers une maternité adaptée'],['STABLE','Condition du transfert in utero'],['IMMINENTE','Naissance qui contre-indique le transfert in utero'],['NEONATAL','Transfert … quand on prend en charge sur place'],['ANESTHESISTE','À appeler précocement'],['OBSTETRICIEN','À appeler précocement'],['HAS','Recommandations 2012 sur les transferts en urgence (sigle)']]},
+{t:'Définition et facteurs de risque',s:'8 et 9',w:[['ORIFICE','Le praevia recouvre l\'… interne du col'],['VINGT','Seuil du placenta bas inséré, en mm (en lettres)'],['ENDOVAGINALE','Voie de mesure échographique'],['LATERAL','Ancienne classification : à distance de l\'orifice'],['MARGINAL','Ancienne classification : affleure l\'orifice'],['RECOUVRANT','Partiellement ou totalement …'],['REPRODUCTIBLE','Qualité de la classification en millimètres'],['SEGMENT','Le praevia est inséré sur le … inférieur'],['DECOLLEMENT','Mécanisme du saignement au T3'],['MULTIPARITE','Facteur de risque de praevia'],['AMP','Facteur de risque (sigle)'],['TABAC','Facteur de risque toxique'],['GEMELLAIRE','Grossesse facteur de risque'],['CESARIENNE','Son antécédent multiplie le risque par 2 à 3'],['ACCRETA','Spectre à rechercher si utérus cicatriciel'],['AGE','… maternel, facteur de risque']]},
+{t:'Clinique et moment du diagnostic',s:'10 et 11',w:[['ROUGE','Couleur du sang du praevia'],['INDOLORE','Caractère du saignement du praevia'],['RECIDIVANT','Saignement souvent …'],['RAPPORTS','Peuvent déclencher le saignement'],['SOUPLE','Utérus du praevia'],['SIEGE','Présentation anormale'],['TRANSVERSE','Présentation anormale'],['NORMAL','RCF du praevia au début'],['PROVISOIRE','Diagnostic d\'un placenta bas avant 32 SA'],['CONFIRMATION','Échographique, recommandée à partir de 32 SA'],['MIGRATION','Éloignement apparent du placenta par rapport au col'],['SOGC','Société canadienne, JOGC 2020 (sigle)'],['VAISSEAUX','… praevia à rechercher à l\'échographie'],['SAIGNEMENT','Il impose une échographie sans attendre 32 SA']]},
+{t:'Suivi et surveillance',s:'12 et 13',w:[['AMBULATOIRE','Suivi du praevia sans saignement'],['HOSPITALISATION','Après un saignement'],['STERILE','Spéculum … sur praevia connu et saignant'],['PRUDENTE','Échographie endovaginale …'],['ABONDANCE','La durée d\'hospitalisation en dépend, avec la récidive'],['FER','Traitement de l\'anémie'],['ANESTHESIE','Consultation d\'… à anticiper'],['ACCOMPAGNANT','À prévoir, avec la proximité du domicile'],['TOCOLYSE','Pas d\'intérêt démontré pour réduire les saignements'],['INFORMEE','Condition du retour à domicile'],['ENTOUREE','Condition du retour à domicile'],['PROTOCOLES','Le seuil de 20 mm varie selon les …'],['COL','La sonde n\'y entre pas'],['RCOG','Source de la diapositive 13 (sigle)']]},
+{t:'Accouchement et post-partum',s:'14 et 15',w:[['PROGRAMMEE','Césarienne … pour un praevia recouvrant'],['URGENCE','Césarienne en … si hémorragie grave'],['EXPERT','Centre … si suspicion d\'accreta'],['BASSE','Voie … possible si bord ≥ 20 mm'],['OPERATEUR','… expérimenté'],['HYSTEROTOMIE','Adaptée à la position du placenta'],['UTEROTONIQUES','Médicaments contre l\'hémorragie au bloc'],['BALLONNET','… intra-utérin'],['TRANEXAMIQUE','Acide du protocole HPP'],['EMBOLISATION','Dernier recours, avec l\'hystérectomie'],['HYSTERECTOMIE','… d\'hémostase en dernier recours'],['GLOBE','… utérin surveillé par la sage-femme'],['PERTES','À quantifier en post-partum'],['RECUPERATION','… de sang peropératoire selon les centres']]},
+{t:'Spectre accreta',s:'16',w:[['ADHERENCE','… anormale du placenta'],['ACCRETA','Première forme du spectre'],['INCRETA','Forme intermédiaire'],['PERCRETA','Forme la plus profonde'],['PROFONDEUR','Critère de classement des trois formes'],['DECIDUE','Absente entre villosités et myomètre'],['VILLOSITES','Placentaires, au contact du myomètre'],['MYOMETRE','Muscle utérin'],['LACUNES','… placentaires à l\'échographie'],['LISERE','Perte du … clair'],['VESICALE','Irrégularité … à l\'échographie'],['IRM','Examen en complément'],['PRONOSTIC','Diagnostic anténatal = meilleur …'],['UROLOGUE','Membre de l\'équipe pluridisciplinaire'],['RADIOLOGUE','Membre de l\'équipe pluridisciplinaire'],['CONSERVATEUR','Traitement : placenta laissé en place']]},
+{t:'Hématome rétroplacentaire',s:'18 et 19',w:[['PREMATURE','Décollement … du placenta'],['PREECLAMPSIE','Facteur d\'HRP'],['COCAINE','Toxique facteur d\'HRP'],['HYDRAMNIOS','Décompression brutale'],['BRUTALE','Douleur …, intense, permanente'],['BOIS','Utérus « de … »'],['NOIRATRES','Aspect des métrorragies'],['DISPROPORTIONNE','Choc … au saignement visible'],['CESARIENNE','En urgence si fœtus vivant et viable'],['OCYTOCINE','Voie basse si mort fœtale : rupture des membranes et …'],['COAGULATION','À corriger avec la volémie'],['CIVD','Complication : fibrinogène, plaquettes'],['FIBRINOGENE','Marqueur le plus utile de gravité'],['RENALE','Insuffisance … maternelle'],['FRUSTES','Formes … fréquentes'],['MERE','Priorité en cas de mort fœtale']]},
+{t:'Praevia ou HRP ?',s:'20',w:[['ABSENTE','Douleur du praevia'],['PERMANENTE','Douleur de l\'HRP'],['SOUPLE','Utérus du praevia'],['DUR','Utérus de l\'HRP'],['ABONDANT','Saignement du praevia'],['NOIRATRE','Saignement de l\'HRP'],['PROPORTIONNEL','État maternel du praevia, par rapport au saignement'],['LOCALISATION','L\'écho fait le diagnostic du praevia par la …'],['CONTRIBUTIVE','Écho souvent peu … dans l\'HRP'],['ATYPIQUES','Formes fréquentes qui nuancent le tableau'],['SENSIBILITE','Faible … de l\'échographie pour l\'HRP'],['HYPERTONIE','Signe utérin de l\'HRP']]},
+{t:'Vasa praevia',s:'22',w:[['OMBILICAUX','Vaisseaux … non protégés'],['MEMBRANES','Les vaisseaux y passent, devant le col'],['VELAMENTEUSE','Insertion du cordon à risque'],['BILOBE','Placenta … facteur de risque'],['COTYLEDON','… aberrant'],['FIV','Technique d\'AMP facteur de risque (sigle)'],['FOETAL','Origine du sang (écrit sans ligature)'],['MINUTES','Mort fœtale en quelques …'],['DOPPLER','… couleur pour le diagnostic anténatal'],['SINUSOIDAL','RCF pathologique typique'],['BRADYCARDIE','RCF pathologique'],['IMMEDIATE','Césarienne … si saignement à la rupture et RCF pathologique'],['TRAVAIL','Césarienne programmée avant le …'],['SURVIE','Très élevée si diagnostic anténatal'],['COLMAR','CH source du protocole 2025']]},
+{t:'Autres causes, rôle de la SF, à retenir',s:'23 à 25',w:[['CICATRICIEL','Utérus à risque de rupture en travail'],['PRESENTATION','Sa perte évoque une rupture utérine'],['ECTROPION','Cause cervicale'],['FROTTIS','À vérifier devant une cause cervicale'],['CONTACT','Saignement de … après rapport ou examen'],['GLAIRES','… sanglantes du début de travail'],['VARICES','Autre cause de saignement'],['CANCER','… du col : rare mais à ne pas manquer'],['INTERROGER','Premier verbe du rôle de la SF'],['EVALUER','Mère, utérus, fœtus en quelques minutes'],['ALERTER','Obstétricien, anesthésiste, pédiatre sans délai'],['PREVENIR','Anti-D, corticoïdes, transfert si stable'],['SURVEILLER','Les femmes hospitalisées pour praevia'],['ANTICIPER','L\'hémorragie du post-partum'],['PEDIATRE','À alerter sans délai'],['ANTICIPATION','Troisième mot clé du cours']]}
+];
+
+const cwTry=(W)=>{const g=new Map(),P=[],K=(x,y)=>x+','+y;
+ const fits=(w,x,y,d)=>{const dx=d==='a'?1:0,dy=1-dx;let n=0;
+  if(g.has(K(x-dx,y-dy))||g.has(K(x+dx*w.length,y+dy*w.length)))return -1;
+  for(let k=0;k<w.length;k++){const cx=x+dx*k,cy=y+dy*k,c=g.get(K(cx,cy));
+   if(c){if(c.l!==w[k]||c[d])return -1;n++}else if(g.has(K(cx+dy,cy+dx))||g.has(K(cx-dy,cy-dx)))return -1}
+  return n};
+ const put=o=>{const dx=o.d==='a'?1:0,dy=1-dx;for(let k=0;k<o.w.length;k++){const k2=K(o.x+dx*k,o.y+dy*k),c=g.get(k2)||{l:o.w[k]};c[o.d]=1;g.set(k2,c)}P.push(o)};
+ const ext=(arr)=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of arr){x0=Math.min(x0,q.x);y0=Math.min(y0,q.y);x1=Math.max(x1,q.x+(q.d==='a'?q.w.length-1:0));y1=Math.max(y1,q.y+(q.d==='d'?q.w.length-1:0))}return[x0,y0,x1,y1]};
+ put({...W[0],x:0,y:0,d:'a'});let rest=W.slice(1);
+ for(let pass=0;pass<4&&rest.length;pass++){const left=[];
+  for(const w of rest){let best=null;
+   for(const p of P)for(let a=0;a<p.w.length;a++)for(let b=0;b<w.w.length;b++){if(p.w[a]!==w.w[b])continue;const d=p.d==='a'?'d':'a',x=d==='d'?p.x+a:p.x-b,y=d==='d'?p.y-b:p.y+a,r=fits(w.w,x,y,d);if(r<1)continue;
+    const [x0,y0,x1,y1]=ext(P.concat([{x,y,d,w:w.w}])),sc=Math.max(0,x1-x0-10)*60+(x1-x0)*12+(y1-y0)*5-r*6;if(!best||sc<best.sc)best={...w,x,y,d,sc}}
+   if(best)put(best);else left.push(w)}
+  rest=left}
+ const [x0,y0,x1,y1]=ext(P);P.forEach(p=>{p.x-=x0;p.y-=y0});
+ const st=[...new Set(P.map(p=>p.y*1000+p.x))].sort((a,b)=>a-b);P.forEach(p=>p.n=st.indexOf(p.y*1000+p.x)+1);
+ return{P,cols:x1-x0+1,rows:y1-y0+1,miss:rest}};
+const cwLayout=words=>{const base=words.map(([w,c])=>({w:nz(w).toUpperCase(),c})).sort((a,b)=>b.w.length-a.w.length);let s=7,best=null;
+ const rnd=()=>(s=s*16807%2147483647)/2147483647;
+ for(let t=0;t<60;t++){const W=t?[base[0]].concat(base.slice(1).map(x=>[rnd(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1])):base;if(t%3===2)W.unshift(W.splice(1+Math.floor(rnd()*(W.length-1)),1)[0]);
+  const L=cwTry(W),sc=L.miss.length*1000+Math.max(L.cols,L.rows*.75)*10+L.cols+L.rows;if(!best||sc<best.sc)best={...L,sc}}
+ return best};
+
+const cwGame=gi=>{resetG();gi=Math.max(0,Math.min(CW.length-1,gi||0));store.set('mt3cwi',gi);const D=CW[gi],L=cwLayout(D.w),cells={},done=store.get('mt3cwd',{});
+ L.P.forEach((p,pi)=>{for(let k=0;k<p.w.length;k++){const x=p.x+(p.d==='a'?k:0),y=p.y+(p.d==='d'?k:0),k2=x+','+y;(cells[k2]=cells[k2]||{l:p.w[k],ws:[],x,y}).ws.push(pi)}});
+ let h='<div class="scroll"><div class="cw" style="--cols:'+L.cols+';grid-template-columns:repeat('+L.cols+',var(--cs))">';
+ for(let y=0;y<L.rows;y++)for(let x=0;x<L.cols;x++){const c=cells[x+','+y];if(!c){h+='<div></div>';continue}const s=L.P.find(p=>p.x===x&&p.y===y);h+='<div class="cell" data-k="'+x+','+y+'">'+(s?'<span class="nb">'+s.n+'</span>':'')+'<input maxlength="2" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" aria-label="Case"></div>'}
+ h+='</div></div>';
+ const cl=d=>L.P.map((p,pi)=>[p,pi]).filter(([p])=>p.d===d).sort((a,b)=>a[0].n-b[0].n).map(([p,pi])=>'<li data-w="'+pi+'"><b>'+p.n+'.</b> '+esc(p.c)+' <span class="info">('+p.w.length+')</span></li>').join('');
+ const nd=Object.keys(done).length;
+ GA.innerHTML='<div class="qbox"><div class="cwnav"><button class="btn" id="cwPrev"'+(gi?'':' disabled')+' aria-label="Grille précédente">‹</button><select class="sel" id="cwPick" aria-label="Choisir une grille">'+CW.map((g,k)=>'<option value="'+k+'"'+(k===gi?' selected':'')+'>Grille '+(k+1)+' · '+esc(g.t)+(done[k]?' ✓':'')+'</option>').join('')+'</select><button class="btn" id="cwNext"'+(gi<CW.length-1?'':' disabled')+' aria-label="Grille suivante">›</button></div><p class="info" style="margin:8px 0 0">Diapositives '+D.s+' · '+nd+' / '+CW.length+' grilles terminées. Tes lettres sont gardées.</p><p class="info" id="cwSc"></p>'+h+'<div class="row"><button class="btn" id="cwL">Révéler une lettre</button><button class="btn" id="cwW">Révéler le mot</button><button class="btn" id="cwS">Solution</button><button class="btn" id="cwC">Effacer</button></div><div class="clues"><div><h3>Horizontalement</h3><ol>'+cl('a')+'</ol></div><div><h3>Verticalement</h3><ol>'+cl('d')+'</ol></div></div></div>';
+ const saved=store.get('mt3cw'+gi,{});
+ Object.values(cells).forEach(c=>{c.el=GA.querySelector('[data-k="'+c.x+','+c.y+'"]');c.in=c.el.querySelector('input');c.in.value=saved[c.x+','+c.y]||''});
+ let cur=0,pos=null;
+ const wc=pi=>{const p=L.P[pi];return[...p.w].map((_,k)=>cells[(p.x+(p.d==='a'?k:0))+','+(p.y+(p.d==='d'?k:0))])};
+ const hl=()=>{GA.querySelectorAll('.cell.hl').forEach(e=>e.classList.remove('hl'));wc(cur).forEach(c=>c.el.classList.add('hl'));GA.querySelectorAll('.clues li').forEach(li=>li.classList.toggle('cur',+li.dataset.w===cur))};
+ const check=()=>{const st=L.P.map((p,pi)=>{const v=wc(pi).map(c=>c.in.value).join('');return v.length<p.w.length?0:(v===p.w?1:-1)});
+  Object.values(cells).forEach(c=>{const ok=c.ws.some(w=>st[w]===1);c.el.classList.toggle('ok',ok);c.el.classList.toggle('bad',!ok&&c.ws.some(w=>st[w]===-1))});
+  GA.querySelectorAll('.clues li').forEach(li=>{const s=st[+li.dataset.w];li.classList.toggle('ok',s===1);li.classList.toggle('bad',s===-1)});
+  const o={};Object.values(cells).forEach(c=>{if(c.in.value)o[c.x+','+c.y]=c.in.value});store.set('mt3cw'+gi,o);
+  const g=st.filter(s=>s===1).length;
+  if(g===L.P.length){const dd=store.get('mt3cwd',{});if(!dd[gi]){dd[gi]=1;store.set('mt3cwd',dd)}$('#cwSc').innerHTML='<b class="okt">Grille terminée : tout est juste !</b>'+(gi<CW.length-1?' <button class="btn main" id="cwGo">Grille suivante</button>':'')}
+  else $('#cwSc').innerHTML=g+' / '+L.P.length+' mots justes. Un mot complet devient vert s\'il est juste, rouge s\'il est faux.'};
+ const go=c=>{pos=c;c.in.focus();try{c.in.select()}catch(e){}};
+ GA.onchange=e=>{if(e.target.id==='cwPick')cwGame(+e.target.value)};
+ GA.onclick=e=>{const t=e.target;const ce=t.closest('.cell');
+  if(ce){const c=cells[ce.dataset.k];if(pos===c&&c.ws.length>1)cur=c.ws.find(w=>w!==cur);else if(!c.ws.includes(cur))cur=c.ws[0];go(c);hl();return}
+  const li=t.closest('.clues li');if(li){cur=+li.dataset.w;const cs=wc(cur);go(cs.find(c=>!c.in.value)||cs[0]);hl();return}
+  if(t.id==='cwPrev'){cwGame(gi-1);return}if(t.id==='cwNext'||t.id==='cwGo'){cwGame(gi+1);if(GA.scrollIntoView)GA.scrollIntoView();return}
+  if(t.id==='cwL'&&pos){pos.in.value=pos.l;check()}
+  else if(t.id==='cwW'){wc(cur).forEach(c=>c.in.value=c.l);check()}
+  else if(t.id==='cwS'){Object.values(cells).forEach(c=>c.in.value=c.l);check()}
+  else if(t.id==='cwC'){Object.values(cells).forEach(c=>c.in.value='');check()}};
+ GA.oninput=e=>{const inp=e.target;if(!inp.matches('.cell input'))return;const v=nz(inp.value).toUpperCase().slice(-1);inp.value=v;const c=cells[inp.parentNode.dataset.k];pos=c;if(!c.ws.includes(cur))cur=c.ws[0];
+  if(v){const cs=wc(cur),i=cs.indexOf(c);if(i<cs.length-1)go(cs[i+1])}check();hl()};
+ GA.onkeydown=e=>{if(!e.target.matches('.cell input'))return;const c=cells[e.target.parentNode.dataset.k];
+  if(e.key==='Backspace'&&!e.target.value){const cs=wc(cur),i=cs.indexOf(c);if(i>0){e.preventDefault();cs[i-1].in.value='';go(cs[i-1]);check()}}};
+ check();hl()};
+
+const choiceGame=(items,choices,label)=>{resetG();let L,i,sc,miss,done;
+ const start=list=>{L=shuf(list);i=0;sc=0;miss=[];draw()};
+ const draw=()=>{if(i>=L.length){GA.innerHTML=endHTML(sc,L.length,miss.map(x=>'<li><b>'+esc(x.q)+'</b><br>'+esc(x.c)+' · '+esc(x.e)+'</li>').join(''));return}
+  const it=L[i];done=false;
+  GA.innerHTML='<div class="qbox"><div class="qhead"><span>'+esc(label)+'</span><span>'+(i+1)+' / '+L.length+' · score '+sc+'</span></div><div class="qprog"><i style="width:'+(100*i/L.length)+'%"></i></div><div class="q">'+esc(it.q)+'</div><div class="opts '+(choices.length>2?'two':'vf')+'">'+choices.map((c,k)=>'<button class="opt" data-c="'+k+'">'+esc(c)+'</button>').join('')+'</div><div id="gFb"></div></div>'};
+ GA.onclick=e=>{const t=e.target,b=t.closest('[data-c]');
+  if(b&&!done){done=true;const it=L[i],ok=choices[+b.dataset.c]===it.c;if(ok)sc++;else miss.push(it);
+   GA.querySelectorAll('.opt').forEach((x,k)=>{x.disabled=true;if(choices[k]===it.c)x.classList.add('good')});if(!ok)b.classList.add('wrong');
+   $('#gFb').innerHTML='<div class="expl '+(ok?'okx':'badx')+'"><b>'+(ok?'Juste !':'Faux.')+'</b> '+(ok?'':'Réponse : '+esc(it.c)+'. ')+esc(it.e)+'</div>'+nextBtn(i+1<L.length);$('#gNext').focus();return}
+  if(t.id==='gNext'){i++;draw()}else if(t.id==='gMiss')start(miss);else if(t.id==='gAgain')start(items)};
+ start(items)};
+
+const typeGame=()=>{resetG();let L,i,sc,miss,done;
+ const start=list=>{L=shuf(list);i=0;sc=0;miss=[];draw()};
+ const draw=()=>{if(i>=L.length){GA.innerHTML=endHTML(sc,L.length,miss.map(x=>'<li><b>'+esc(x.q)+'</b><br>'+esc(x.d)+'</li>').join(''));return}
+  const it=L[i];done=false;
+  GA.innerHTML='<form class="qbox" id="tForm" autocomplete="off"><div class="qhead"><span>Réponse à taper</span><span>'+(i+1)+' / '+L.length+' · score '+sc+'</span></div><div class="qprog"><i style="width:'+(100*i/L.length)+'%"></i></div><label class="q" for="tIn" style="display:block">'+esc(it.q)+'</label><div class="row"><input id="tIn" class="tin" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Ta réponse"><button class="btn main" type="submit">Valider</button></div><div id="gFb"></div></form>';
+  setTimeout(()=>{const x=$('#tIn');if(x)x.focus()},30)};
+ GA.onsubmit=e=>{e.preventDefault();if(done)return;const it=L[i],inp=$('#tIn'),v=nz(inp.value);if(!v)return;done=true;
+  const ok=it.acc.some(a=>v===a||((a.length>=4||/^\d+$/.test(a))&&v.includes(a))),near=!ok&&it.acc.some(a=>a.length>5&&lev(v,a)<=1);
+  if(ok||near)sc++;else miss.push(it);inp.disabled=true;inp.classList.add(ok||near?'ok':'bad');
+  $('#gFb').innerHTML='<div class="expl '+(ok||near?'okx':'badx')+'" style="margin-top:12px"><b>'+(ok?'Juste !':near?'Juste (attention à l\'orthographe).':'Faux.')+'</b> Réponse : '+esc(it.d)+'</div>'+nextBtn(i+1<L.length);$('#gNext').focus()};
+ GA.onclick=e=>{const t=e.target;if(t.id==='gNext'){i++;draw()}else if(t.id==='gMiss')start(miss);else if(t.id==='gAgain')start(TYP)};
+ start(TYP)};
+
+const setChips=(arr,si)=>'<div class="chips">'+arr.map((s,k)=>'<button class="chip" data-s="'+k+'" aria-pressed="'+(k===si)+'">'+esc(s.t.split(' :')[0])+'</button>').join('')+'</div>';
+const doneBtns='<div class="row" style="margin-top:12px"><button class="btn main" id="gNextSet">Série suivante</button><button class="btn" id="gAgain">Recommencer</button></div>';
+
+const pairGame=()=>{resetG();let si=0,order=[],pool=[],cur=0,err=0,found=[],lock=false;
+ const startSet=i=>{si=i;order=shuf(PAIRS[i].p.map((_,k)=>k));pool=shuf(order.slice());cur=0;err=0;found=[];lock=false;draw()};
+ const foundL=()=>found.length?'<h3 class="fh">Paires trouvées</h3><ul class="found">'+found.map(k=>'<li><b>'+esc(PAIRS[si].p[k][0])+'</b> → '+esc(PAIRS[si].p[k][1])+'</li>').join('')+'</ul>':'';
+ const draw=()=>{const S=PAIRS[si];
+  if(cur>=order.length){GA.innerHTML=setChips(PAIRS,si)+'<div class="qbox"><div class="q" style="margin-top:0">Série « '+esc(S.t)+' » terminée</div><div class="expl '+(err?'badx':'okx')+'"><b>'+(err?err+' erreur'+(err>1?'s':''):'Sans erreur, bravo !')+'</b></div>'+foundL()+doneBtns+'</div>';return}
+  const k=order[cur];
+  GA.innerHTML=setChips(PAIRS,si)+'<div class="qbox"><div class="qhead"><span>Associer · '+esc(S.t)+'</span><span>'+(cur+1)+' / '+order.length+' · erreurs '+err+'</span></div><div class="qprog"><i style="width:'+(100*cur/order.length)+'%"></i></div><p class="info" style="margin:16px 0 2px">Quelle réponse va avec :</p><div class="q" style="margin-top:0">'+esc(S.p[k][0])+'</div><div class="opts">'+pool.map(r=>'<button class="opt" data-r="'+r+'">'+esc(S.p[r][1])+'</button>').join('')+'</div><div id="gFb" aria-live="polite"></div>'+foundL()+'</div>'};
+ GA.onclick=e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.s!=null){startSet(+t.dataset.s);return}
+  if(t.id==='gAgain'){startSet(si);return}
+  if(t.id==='gNextSet'){startSet((si+1)%PAIRS.length);return}
+  if(t.dataset.r!=null&&!lock&&!t.disabled){const r=+t.dataset.r,k=order[cur],S=PAIRS[si];
+   if(r===k){lock=true;t.classList.add('good');GA.querySelectorAll('.opt').forEach(x=>x.disabled=true);$('#gFb').innerHTML='<div class="expl okx"><b>Juste !</b> '+esc(S.p[k][0])+' → '+esc(S.p[k][1])+'</div>';found.push(k);pool=pool.filter(x=>x!==k);setTimeout(()=>{cur++;lock=false;draw()},900)}
+   else{err++;t.classList.add('wrong');t.disabled=true;$('#gFb').innerHTML='<div class="expl badx"><b>Faux.</b> « '+esc(S.p[r][1])+' » ne va pas avec « '+esc(S.p[k][0])+' ». Réessaie.</div>'}}};
+ startSet(0)};
+
+const orderGame=()=>{resetG();let si=0,step=0,err=0;
+ const draw=()=>{const S=ORDERS[si],pool=shuf(S.s.map((_,k)=>k));step=0;err=0;
+  GA.innerHTML=setChips(ORDERS,si)+'<div class="qbox"><div class="q" style="margin-top:0">'+esc(S.t)+'</div><p class="info">Touche les éléments dans le bon ordre.</p><ol class="ordl" id="oAns"></ol><div class="opts">'+pool.map(k=>'<button class="opt" data-k="'+k+'">'+esc(S.s[k])+'</button>').join('')+'</div><div id="gFb" aria-live="polite"></div></div>'};
+ GA.onclick=e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.s!=null){si=+t.dataset.s;draw();return}
+  if(t.id==='gAgain'){draw();return}
+  if(t.id==='gNextSet'){si=(si+1)%ORDERS.length;draw();return}
+  if(t.dataset.k!=null){const S=ORDERS[si],k=+t.dataset.k;
+   if(k===step){t.remove();$('#oAns').insertAdjacentHTML('beforeend','<li>'+esc(S.s[k])+'</li>');step++;
+    $('#gFb').innerHTML=step===S.s.length?'<div class="expl '+(err?'badx':'okx')+'"><b>'+(err?'Terminé avec '+err+' erreur'+(err>1?'s':''):'Parfait, sans erreur')+'.</b> '+esc(S.e)+'</div>'+doneBtns:'<p class="okt"><b>Juste !</b></p>'}
+   else{err++;t.classList.add('wrong');setTimeout(()=>t.classList.remove('wrong'),700);$('#gFb').innerHTML='<p class="badt"><b>Faux.</b> Ce n\'est pas l\'élément n° '+(step+1)+'.</p>'}}};
+ draw()};
+
+const GAMES=[['cw','Mots croisés (12 grilles)',()=>cwGame(store.get('mt3cwi',0))],['vf','Vrai ou faux',()=>choiceGame(VF,['Vrai','Faux'],'Vrai ou faux')],['who','Qui suis-je ?',()=>choiceGame(WHO,WHOC,'Quelle cause ?')],['pairs','Associer',pairGame],['ord','Remettre dans l\'ordre',orderGame],['typ','Réponse à taper',typeGame]];
+let gcur=store.get('mt3g','cw');if(!GAMES.some(g=>g[0]===gcur))gcur='cw';
+const openGame=k=>{gcur=k;store.set('mt3g',k);$('#gNav').innerHTML=GAMES.map(([id,l])=>'<button class="chip" data-g="'+id+'" aria-pressed="'+(id===k)+'">'+esc(l)+'</button>').join('');GAMES.find(g=>g[0]===k)[2]()};
+$('#gNav').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b)openGame(b.dataset.g)});
+
+/* ================= SCHÉMAS ================= */
+const P2=(t,rx,ry,cx,cy)=>{const r=t*Math.PI/180;return(cx+rx*Math.cos(r)).toFixed(1)+' '+(cy+ry*Math.sin(r)).toFixed(1)};
+const AR=(a,b,rx,ry,cls,cx=160,cy=130)=>'<path class="'+cls+'" d="M'+P2(a,rx,ry,cx,cy)+' A'+rx+' '+ry+' 0 '+(b-a>180?1:0)+' 1 '+P2(b,rx,ry,cx,cy)+'"/>';
+const MKS=list=>list.map(([n,tx,ty,mx,my])=>'<line class="ld" x1="'+tx+'" y1="'+ty+'" x2="'+mx+'" y2="'+my+'"/><circle class="dot" cx="'+tx+'" cy="'+ty+'" r="3"/>').join('')+list.map(([n,tx,ty,mx,my])=>'<circle class="mkc" cx="'+mx+'" cy="'+my+'" r="13"/><text class="mkt" x="'+mx+'" y="'+(my+5)+'">'+n+'</text>').join('');
+const BIGU='<rect class="ut" x="138" y="205" width="44" height="90" rx="10"/><ellipse class="ut" cx="160" cy="130" rx="105" ry="115"/><ellipse class="cav" cx="160" cy="130" rx="85" ry="95"/><rect class="cav" x="155" y="222" width="10" height="74"/>';
+const SV=(h,lab,body)=>'<svg viewBox="0 0 320 '+h+'" role="img" aria-label="'+lab+'">'+body+'</svg>';
+const SU=(a,b,mark)=>'<svg viewBox="0 0 120 150" aria-hidden="true"><rect class="ut" x="46" y="96" width="28" height="50" rx="6"/><ellipse class="ut" cx="60" cy="62" rx="50" ry="56"/><ellipse class="cav" cx="60" cy="62" rx="40" ry="45"/><rect class="cav" x="55" y="104" width="10" height="44"/>'+AR(a,b,35,40,'plS',60,62)+(mark?'<line class="mk" x1="'+P2(b,35,40,60,62).replace(' ','" y1="')+'" x2="60" y2="106"/>':'')+'</svg>';
+const PANELS=list=>'<div class="panels">'+list.map(([a,b,m],k)=>'<div class="pan">'+SU(a,b,m)+'<span class="num">'+(k+1)+'</span>{{'+(k+1)+'}}</div>').join('')+'</div>';
+
+const SCH=[
+{t:'Coupe : placenta praevia',i:'Légende la coupe sagittale : choisis le bon terme pour chaque numéro.',
+ svg:SV(305,'Coupe sagittale d\'un utérus avec placenta praevia',BIGU+'<circle class="fe" cx="160" cy="138" r="42"/>'+AR(35,145,76,86,'plB')+MKS([[1,160,16,48,30],[2,116,200,34,192],[3,253,184,298,192],[4,160,225,298,248],[5,182,272,298,290],[6,160,138,298,96]])),
+ it:[[1,'Fond utérin'],[2,'Placenta praevia'],[3,'Segment inférieur'],[4,'Orifice interne du col'],[5,'Col'],[6,'Présentation haute']],x:['Hématome rétroplacentaire'],
+ e:'Le placenta inséré sur le segment inférieur recouvre l\'orifice interne : la présentation reste haute ou anormale, pas de toucher vaginal.'},
+{t:'Coupe : hématome rétroplacentaire',i:'Légende la coupe : où est l\'hématome ?',
+ svg:SV(310,'Coupe sagittale d\'un utérus avec hématome rétroplacentaire',BIGU+'<circle class="fe" cx="160" cy="168" r="42"/>'+AR(-150,-30,66,76,'plB')+AR(-140,-65,80,90,'hem')+AR(90,215,83,93,'blood')+'<line class="blood" x1="160" y1="223" x2="160" y2="298"/>'+MKS([[1,141,57,40,40],[2,174,41,290,26],[3,259,91,300,124],[4,160,292,60,292],[5,160,168,300,204]])),
+ it:[[1,'Placenta normalement inséré'],[2,'Hématome rétroplacentaire'],[3,'Utérus dur « de bois » (hypertonie)'],[4,'Métrorragies noirâtres'],[5,'Fœtus : anomalies du RCF, mort fœtale']],x:['Placenta praevia','Vaisseaux fœtaux'],
+ e:'Décollement d\'un placenta normalement inséré : l\'hématome reste en partie dans l\'utérus, d\'où un saignement visible qui sous-estime la perte.'},
+{t:'Coupe : vasa praevia',i:'Légende la coupe : suis le trajet des vaisseaux fœtaux.',
+ svg:SV(305,'Coupe sagittale avec vasa praevia',BIGU+'<circle class="fe" cx="160" cy="128" r="38"/>'+AR(-75,10,72,82,'plB')+'<ellipse class="mem" cx="160" cy="130" rx="81" ry="91"/>'+AR(10,150,80,90,'ves')+AR(12,148,76,86,'ves2')+'<path class="cord" d="M148 160 Q120 200 91 175"/>'+MKS([[1,215,77,296,40],[2,120,184,28,130],[3,91,175,28,206],[4,200,208,298,232],[5,160,226,72,284],[6,108,60,34,62]])),
+ it:[[1,'Placenta'],[2,'Cordon ombilical'],[3,'Insertion vélamenteuse du cordon'],[4,'Vaisseaux fœtaux non protégés'],[5,'Orifice interne du col'],[6,'Membranes']],x:['Hématome rétroplacentaire'],
+ e:'Les vaisseaux ombilicaux non protégés passent dans les membranes devant le col : à la rupture, saignement de sang fœtal.'},
+{t:'Spectre accreta',i:'Identifie les 3 formes du spectre (colonnes 1 à 3) et les couches (4 à 7).',
+ svg:SV(300,'Coupe des couches utérines et des formes du spectre accreta','<rect class="pla" x="34" y="40" width="278" height="60"/><rect class="myo" x="34" y="100" width="278" height="100"/><rect class="ser" x="34" y="200" width="278" height="6"/><rect class="vsi" x="34" y="214" width="278" height="70" rx="8"/><line class="dec" x1="34" y1="100" x2="312" y2="100"/>'+[[90,170],[178,108],[266,250]].map(([x,d])=>'<rect class="vil" x="'+(x-11)+'" y="88" width="22" height="'+(d-88)+'" rx="11"/>').join('')+MKS([[1,90,40,90,18],[2,178,40,178,18],[3,266,40,266,18],[4,40,70,16,66],[5,40,100,16,104],[6,40,150,16,150],[7,40,250,16,250]])),
+ it:[[1,'Increta'],[2,'Accreta'],[3,'Percreta'],[4,'Villosités placentaires'],[5,'Place de la décidue, absente'],[6,'Myomètre'],[7,'Vessie']],x:[],
+ e:'Adhérence anormale par absence de décidue entre villosités et myomètre ; accreta, increta, percreta selon la profondeur. Schéma ajouté pour mémoriser.'},
+{t:'Classification ancienne',i:'Nomme chaque type. Le canal du col est en bas, en blanc ; le trait rouge est le placenta.',
+ html:PANELS([[-5,81],[30,150],[-30,55],[10,91]]),it:[[1,'Marginal'],[2,'Totalement recouvrant'],[3,'Latéral'],[4,'Partiellement recouvrant']],x:[],
+ e:'Latéral : à distance de l\'orifice. Marginal : affleure l\'orifice. Puis partiellement et totalement recouvrant.'},
+{t:'Classification actuelle',i:'Classe chaque placenta selon la distance entre son bord et l\'orifice interne.',
+ html:PANELS([[-20,68,1],[35,145],[-60,20]]),it:[[1,'Placenta bas inséré (bord < 20 mm)'],[2,'Placenta praevia (recouvre l\'orifice interne)'],[3,'Bord ≥ 20 mm : voie basse possible']],x:[],
+ e:'Mesure par échographie endovaginale ; classification plus reproductible, qui guide le mode d\'accouchement (RCOG 2018).'},
+{t:'Arbre diagnostique',i:'Complète l\'arbre de la métrorragie du 3e trimestre.',
+ html:'<div class="flow"><div class="fn start">Métrorragie du 3e trimestre : urgence jusqu\'à preuve du contraire</div><div class="fa"></div><div class="fn">Examen : {{1}} tant que le placenta n\'est pas localisé</div><div class="fa"></div><div class="fn">Évaluer mère, utérus, fœtus · localiser le placenta (échographie, dossier)</div><div class="fa"></div><div class="fbr"><div class="flow"><div class="fn sign">Douleur brutale, utérus de bois, sang noirâtre, anomalies du RCF</div><div class="fa"></div><div class="fn">Diagnostic : {{2}}</div><div class="fa"></div><div class="fn">Fœtus vivant et viable : {{3}}</div><div class="fn">Mort fœtale : {{4}}</div></div><div class="flow"><div class="fn sign">Sang rouge, indolore, utérus souple</div><div class="fa"></div><div class="fn">Diagnostic : {{5}}</div><div class="fa"></div><div class="fn">Recouvrant ou bord &lt; 20 mm : {{6}}</div><div class="fn">Bord ≥ 20 mm : {{7}}</div></div><div class="flow"><div class="fn sign">Saignement à la rupture des membranes, RCF sinusoïdal ou bradycardie</div><div class="fa"></div><div class="fn">Diagnostic : {{8}}</div><div class="fa"></div><div class="fn">Conduite : {{9}}</div></div></div></div>',
+ it:[[1,'Pas de toucher vaginal'],[2,'Hématome rétroplacentaire'],[3,['Naissance immédiate : césarienne en urgence le plus souvent','Césarienne immédiate']],[4,'Priorité à la mère : voie basse le plus souvent'],[5,'Placenta praevia'],[6,'Césarienne programmée 36 à 37 + 6 SA'],[7,'Voie basse possible'],[8,'Vasa praevia'],[9,['Césarienne immédiate','Naissance immédiate : césarienne en urgence le plus souvent']]],x:['Tocolyse','Toucher vaginal prudent','Rupture utérine'],
+ e:'Méthode, échographie, anticipation : la clinique oriente, l\'échographie localise, la conduite dépend du diagnostic et du fœtus.'},
+{t:'Premiers gestes',i:'Complète la conduite initiale.',
+ html:'<div class="flow"><div class="fn start">Femme qui saigne au 3e trimestre</div><div class="fa"></div><div class="fbr two"><div class="flow"><div class="fn sign">Sécuriser (en urgence)</div><div class="fn">Saignement abondant : {{1}}</div><div class="fn">Bilan : {{2}}</div><div class="fn">Selon contexte : {{3}}</div><div class="fn">Si besoin : {{4}}</div></div><div class="flow"><div class="fn sign">Préparer (selon le terme)</div><div class="fn">Avant 34 SA : {{5}}</div><div class="fn">Avant 32 SA si naissance imminente : {{6}}</div><div class="fn">Rhésus négatif : {{7}}</div><div class="fn">Situation stable : {{8}}</div><div class="fn">Mère instable ou naissance imminente : {{9}}</div></div></div></div>',
+ it:[[1,'Deux voies veineuses de bon calibre'],[2,'NFS, groupe, rhésus, RAI, hémostase avec fibrinogène'],[3,'Test de Kleihauer'],[4,'Commande de produits sanguins'],[5,'Corticothérapie anténatale'],[6,'Sulfate de magnésium'],[7,'Immunoglobulines anti-D'],[8,'Transfert in utero vers une maternité adaptée'],[9,'Prise en charge sur place et transfert néonatal']],x:['Tocolyse systématique','Toucher vaginal'],
+ e:'Sources : CNGOF (hémorragies, allo-immunisation) ; HAS 2012 (transferts en urgence). Appel précoce de l\'anesthésiste et de l\'obstétricien.'},
+{t:'Calendrier du placenta bas',i:'Complète le calendrier du suivi.',
+ html:'<div class="flow"><div class="fn"><b>Avant 18 – 20 SA</b> · {{1}}</div><div class="fa"></div><div class="fn"><b>18 – 20 SA</b> (écho du 2e trimestre), placenta bas · {{2}}</div><div class="fa"></div><div class="fn"><b>Saignement avant 32 SA</b> · {{3}}</div><div class="fa"></div><div class="fn"><b>32 SA</b> · {{4}}</div><div class="fa"></div><div class="fn"><b>36 SA</b>, placenta toujours bas · {{5}}</div><div class="fa"></div><div class="fn"><b>36 à 37 + 6 SA</b>, recouvrant ou &lt; 20 mm · {{6}}</div></div>',
+ it:[[1,'Aucun diagnostic définitif'],[2,'Diagnostic provisoire, à revoir'],[3,'Échographie sans attendre 32 SA'],[4,'Confirmation par échographie endovaginale'],[5,'Nouveau contrôle échographique'],[6,'Césarienne programmée']],x:['Toucher vaginal de contrôle','IRM systématique'],
+ e:'La « migration » : la plupart des placentas bas du T2 ne le sont plus à terme (SOGC, JOGC 2020).'}
+];
+
+const SA=$('#sArea');let scur=store.get('mt3s',0);if(!SCH[scur])scur=0;
+const openSchema=si=>{scur=si;store.set('mt3s',si);const S=SCH[si];
+ $('#sNav').innerHTML=SCH.map((s,k)=>'<button class="chip" data-sc="'+k+'" aria-pressed="'+(k===si)+'">'+esc(s.t)+'</button>').join('');
+ const opts=shuf([...new Set(S.it.map(([,a])=>Array.isArray(a)?a[0]:a).concat(S.x))]);
+ const sel=n=>'<select class="sel" data-n="'+n+'" aria-label="Numéro '+n+'"><option value="">Choisir…</option>'+opts.map(o=>'<option>'+esc(o)+'</option>').join('')+'</select><div class="fbk" id="fb'+n+'"></div>';
+ const body=S.html?S.html.replace(/\{\{(\d+)\}\}/g,(_,n)=>sel(n)):'<div class="sch"><figure class="sfig">'+S.svg+'</figure><div class="leg">'+S.it.map(([n])=>'<div class="lr"><span class="num">'+n+'</span><div>'+sel(n)+'</div></div>').join('')+'</div></div>';
+ SA.innerHTML='<div class="qbox"><div class="q" style="margin:0 0 4px">'+esc(S.t)+'</div><p class="info" style="margin-top:0">'+esc(S.i)+'</p>'+body+'<div class="sbar"><span id="sSc" class="info" aria-live="polite"></span></div><div class="row"><button class="btn" id="sCor">Voir la correction</button><button class="btn" id="sRe">Recommencer</button></div><div id="sEx"></div></div>';
+ sScore()};
+const accOf=n=>{const a=SCH[scur].it.find(([k])=>String(k)===String(n))[1];return Array.isArray(a)?a:[a]};
+const sScore=()=>{const ss=[...SA.querySelectorAll('select[data-n]')],g=ss.filter(s=>s.classList.contains('ok')).length;
+ $('#sSc').innerHTML=g===ss.length?'<b class="okt">Schéma complet : tout est juste !</b>':g+' / '+ss.length+' justes';
+ $('#sEx').innerHTML=g===ss.length?'<div class="expl okx">'+esc(SCH[scur].e)+'</div>':''};
+SA.addEventListener('change',e=>{const s=e.target.closest('select[data-n]');if(!s)return;const f=$('#fb'+s.dataset.n);
+ if(!s.value){s.classList.remove('ok','bad');f.textContent='';f.className='fbk'}
+ else{const ok=accOf(s.dataset.n).includes(s.value);s.classList.toggle('ok',ok);s.classList.toggle('bad',!ok);f.className='fbk '+(ok?'ok':'bad');f.textContent=ok?'✓ Juste':'✗ Faux, réessaie'}
+ sScore()});
+SA.addEventListener('click',e=>{if(e.target.id==='sCor'){SA.querySelectorAll('select[data-n]').forEach(s=>{if(!s.classList.contains('ok')){s.value=accOf(s.dataset.n)[0];s.classList.remove('bad');s.classList.add('ok');const f=$('#fb'+s.dataset.n);f.className='fbk bad';f.textContent='Correction'}});sScore()}else if(e.target.id==='sRe')openSchema(scur)});
+$('#sNav').addEventListener('click',e=>{const b=e.target.closest('[data-sc]');if(b)openSchema(+b.dataset.sc)});
+
+/* onglets */
+const views=['cartes','quiz','jeux','schemas','cours'];
+const route=()=>{const v=views.includes(location.hash.slice(1))?location.hash.slice(1):'cartes';views.forEach(x=>{$('#v-'+x).hidden=x!==v});document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v))};
+document.querySelector('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){location.hash=b.dataset.v;route()}});
+window.addEventListener('hashchange',route);
+
+drawCF();build(false);drawQF();startQ(QS);openGame(gcur);openSchema(scur);meters();route();
+}
+</script>
+</body>
+</html>
