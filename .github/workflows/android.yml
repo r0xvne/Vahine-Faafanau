@@ -1,0 +1,65 @@
+name: Application Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "android-app/**"
+      - ".github/workflows/android.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Préparer le projet Android
+        working-directory: android-app
+        run: |
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx @capacitor/assets generate --android --iconBackgroundColor "#b0164f" --iconBackgroundColorDark "#b0164f" --splashBackgroundColor "#fbf8f5" --splashBackgroundColorDark "#131417"
+          npx cap sync android
+
+      - name: Construire l'APK
+        working-directory: android-app/android
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Signer l'APK
+        working-directory: android-app/android/app/build/outputs/apk/release
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          PW=$(openssl rand -hex 16)
+          keytool -genkeypair -keystore cle.keystore -alias faafanau -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$PW" -keypass "$PW" -dname "CN=Faafanau, C=PF"
+          "$BT/zipalign" -f -p 4 app-release-unsigned.apk aligne.apk
+          "$BT/apksigner" sign --ks cle.keystore --ks-pass "pass:$PW" --key-pass "pass:$PW" --out Faafanau.apk aligne.apk
+          "$BT/apksigner" verify Faafanau.apk
+          rm -f cle.keystore
+
+      - name: Publier l'APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v${{ github.run_number }}
+          name: Application Android (version ${{ github.run_number }})
+          make_latest: true
+          body: |
+            Application Android de Vahine fa'afānau.
+            Lien direct toujours à jour : https://github.com/r0xvne/Vahine-Faafanau/releases/latest/download/Faafanau.apk
+          files: android-app/android/app/build/outputs/apk/release/Faafanau.apk

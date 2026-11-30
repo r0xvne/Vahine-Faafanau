@@ -1,0 +1,14 @@
+{
+  "name": "faafanau-android",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Application Android de Vahine fa'afānau (enveloppe Capacitor du site)",
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/core": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.0.0"
+  }
+}
