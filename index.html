@@ -5,11 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Vahine fa'afānau</title>
 <meta name="theme-color" content="#b0164f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="icon" type="image/png" href="icone-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fa'afānau">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase.js"></script>
 <script src="jeux.js"></script>
 <style>
 :root{color-scheme:light dark;
@@ -72,6 +78,8 @@ input:focus{border-color:var(--accent);outline:none}
 .rank .n{color:var(--soft);width:2ch;display:inline-block}
 .note{color:var(--soft);font-size:14px}
 .setup{border-color:var(--ko)}
+.horsligne{background:var(--accent-bg);color:var(--accent);border-radius:12px;padding:10px 14px;margin:0 0 16px;font-weight:700;font-size:15px}
+.install p{margin:6px 0 0;color:var(--soft);font-size:15px}
 .acces-form{display:flex;gap:8px;flex-wrap:wrap}
 .acces-form input{flex:1 1 220px}
 .acces{list-style:none;margin:14px 0 0;padding:0}
@@ -129,6 +137,7 @@ input:focus{border-color:var(--accent);outline:none}
 </section>
 
 <section id="ecran-jeux" hidden>
+ <p class="horsligne" id="horsligne" hidden>Hors ligne : tu peux réviser normalement, ta progression sera envoyée dès que le réseau revient.</p>
  <div class="stats">
   <div class="stat"><b id="s-temps">0 min</b><span>de révision au total</span></div>
   <div class="stat"><b id="s-jeux">0</b><span id="s-jeux-l">ouvert</span></div>
@@ -142,6 +151,11 @@ input:focus{border-color:var(--accent);outline:none}
  <h2>Classement du temps de révision</h2>
  <div class="panel"><ol class="rank" id="rank"><li class="note">Chargement…</li></ol>
  <p class="note" style="margin:10px 0 0">Seuls le pseudo et le temps passé sont visibles des autres. Tes réponses restent privées.</p></div>
+ <h2>Installer l'application</h2>
+ <div class="panel install" id="install">
+  <button class="btn" id="b-install" type="button" hidden>Installer l'application</button>
+  <p id="t-install"></p>
+ </div>
  <div id="admin" hidden>
   <h2>Gérer les accès</h2>
   <div class="panel">
@@ -244,6 +258,7 @@ var lignes={},moi=null,recup=false,lance=false;
 function appliquerSauvegarde(rows){
  rows.forEach(function(row){
   var jeu=JEUX.filter(function(j){return j.id===row.jeu;})[0];if(!jeu)return;
+  if(ls.get("hub:attente:"+jeu.id)==="1")return; // progression locale pas encore envoyée : on la garde
   var tsLocal=Date.parse(ls.get("hub:ts:"+jeu.id)||0)||0,tsCloud=Date.parse(row.maj_le)||0;
   if(tsCloud<=tsLocal)return;
   ls.keys().forEach(function(k){if(jeu.cles.some(function(p){return k.indexOf(p)===0;}))ls.del(k);});
@@ -311,37 +326,71 @@ async function classement(){
  });
 }
 
+function lireJSON(k){try{return JSON.parse(ls.get(k)||"null");}catch(e){return null;}}
 async function demarrer(){
  if(recup||lance)return;
- var s=(await sb.auth.getSession()).data.session;
- if(!s){montrer("ecran-auth");return;}
+ var s=null;try{s=(await sb.auth.getSession()).data.session;}catch(e){}
+ var hors=navigator.onLine===false;
+ var uidMemo=ls.get("hub:uid");
+ if(!s&&!(hors&&uidMemo)){montrer("ecran-auth");return;}
  lance=true;
- var uid=s.user.id;
- var acc=await sb.rpc("mon_acces");
- var droits=(acc.data&&acc.data[0])||{};
- if(acc.error||!droits.autorise){
-  await sb.auth.signOut();viderLocal();try{sessionStorage.clear();}catch(e){}
-  lance=false;montrer("ecran-auth");
-  msg("m-auth",acc.error?"Impossible de vérifier ton accès ("+acc.error.message+"). As-tu bien lancé schema.sql ?":"Ton adresse n'est pas (ou plus) autorisée sur ce site. Demande à la personne qui gère le site.","ko");
-  return;
+ var uid=s?s.user.id:uidMemo;
+ var droits=null,acc=null;
+ if(!hors){try{acc=await sb.rpc("mon_acces");}catch(e){acc={error:e};}}
+ if(acc&&!acc.error){
+  droits=(acc.data&&acc.data[0])||{};
+  if(!droits.autorise){
+   await sb.auth.signOut();viderLocal();try{sessionStorage.clear();}catch(e){}
+   lance=false;montrer("ecran-auth");
+   msg("m-auth","Ton adresse n'est pas (ou plus) autorisée sur ce site. Demande à la personne qui gère le site.","ko");
+   return;
+  }
+  ls.set("hub:droits",JSON.stringify(droits));
+ }else{
+  droits=lireJSON("hub:droits");
+  if(!droits||uidMemo!==uid){lance=false;montrer("ecran-auth");msg("m-auth",hors?"Pas de réseau : connecte-toi une première fois avec internet.":"Impossible de vérifier ton accès pour le moment. Réessaie dans un instant.","ko");return;}
+  hors=true;
  }
- if(ls.get("hub:uid")!==uid){viderLocal();ls.set("hub:uid",uid);}
- var res=await Promise.all([
-  sb.from("progression").select("jeu,etat,secondes,sessions,maj_le"),
-  sb.from("profils").select("pseudo").eq("id",uid).maybeSingle()
- ]);
- if(res[0].error){lance=false;montrer("ecran-auth");msg("m-auth","Impossible de joindre la base de données ("+res[0].error.message+"). As-tu bien lancé schema.sql ?","ko");return;}
- var rows=res[0].data||[];
- appliquerSauvegarde(rows);
+ if(uidMemo!==uid){viderLocal();ls.set("hub:uid",uid);}
+ var rows=null,pseudo=null;
+ if(!hors){
+  try{
+   var res=await Promise.all([
+    sb.from("progression").select("jeu,etat,secondes,sessions,maj_le"),
+    sb.from("profils").select("pseudo").eq("id",uid).maybeSingle()
+   ]);
+   if(!res[0].error){rows=res[0].data||[];ls.set("hub:lignes",JSON.stringify(rows));}
+   if(res[1].data&&res[1].data.pseudo){pseudo=res[1].data.pseudo;ls.set("hub:pseudo",pseudo);}
+  }catch(e){}
+ }
+ if(rows)appliquerSauvegarde(rows);else{rows=lireJSON("hub:lignes")||[];hors=true;}
  lignes={};rows.forEach(function(r){lignes[r.jeu]=r;});
- moi=(res[1].data&&res[1].data.pseudo)||s.user.email.split("@")[0];
+ moi=pseudo||ls.get("hub:pseudo")||(s?s.user.email.split("@")[0]:"");
  $("pseudo").textContent=moi;
+ $("horsligne").hidden=!hors;
  try{sessionStorage.setItem("hub:ok","1");}catch(e){}
  if(jeuDemande){var j=JEUX.filter(function(x){return x.id===jeuDemande;})[0];if(j){location.replace(j.fichier);return;}}
  if(location.hash)history.replaceState(null,"",location.pathname);
- montrer("ecran-jeux");afficher();classement();
- if(droits.admin){$("admin").hidden=false;moiMail=s.user.email.toLowerCase();chargerAcces();}
+ montrer("ecran-jeux");afficher();
+ if(hors){var ol=$("rank");ol.textContent="";var li=document.createElement("li");li.className="note";li.textContent="Le classement s'affiche quand tu as du réseau.";ol.appendChild(li);}
+ else classement();
+ if(droits.admin&&!hors&&s){$("admin").hidden=false;moiMail=s.user.email.toLowerCase();chargerAcces();}
 }
+addEventListener("online",function(){if(!$("ecran-jeux").hidden&&!$("horsligne").hidden){location.reload();}});
+
+// ---------- Application installable ----------
+if("serviceWorker" in navigator){try{navigator.serviceWorker.register("sw.js").catch(function(){});}catch(e){}}
+(function(){
+ var t=$("t-install"),b=$("b-install"),ev=null;
+ var ua=navigator.userAgent,ios=/iPad|iPhone|iPod/.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+ var installee=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+ if(installee){t.textContent="L'application est installée : tu peux réviser même sans internet.";return;}
+ if(ios)t.textContent="Sur iPhone ou iPad, dans Safari : bouton Partager (le carré avec une flèche), puis « Sur l'écran d'accueil ». Ouvre ensuite le site une fois avec internet pour qu'il se mette en mémoire.";
+ else if(/Macintosh/.test(ua)&&/Safari/.test(ua)&&!/Chrome/.test(ua))t.textContent="Sur Mac, dans Safari : menu Fichier, puis « Ajouter au Dock ».";
+ else t.textContent="Dans Chrome ou Edge : bouton ci-dessus, ou l'icône d'installation à droite de la barre d'adresse. Sur Android : menu ⋮, puis « Installer l'application ».";
+ addEventListener("beforeinstallprompt",function(e){e.preventDefault();ev=e;b.hidden=false;});
+ b.onclick=function(){if(ev){ev.prompt();ev=null;b.hidden=true;}};
+})();
 
 // ---------- Gestion des accès (admin) ----------
 var moiMail="";

@@ -1,5 +1,5 @@
-// Sauvegarde en ligne de la progression d'un jeu.
-// À inclure dans le <head> de chaque jeu, APRÈS config.js, supabase-js et jeux.js :
+// Sauvegarde de la progression d'un jeu ou d'un cours, en ligne et hors ligne.
+// À inclure dans le <head> de chaque page, APRÈS config.js, supabase.js et jeux.js :
 // <script src="sync.js" data-jeu="ID_DU_JEU"></script>
 (function () {
   "use strict";
@@ -9,13 +9,17 @@
   var JEU = (window.JEUX || []).filter(function (j) { return j.id === ID; })[0];
   if (!JEU) { console.warn("[sync] jeu inconnu :", ID); return; }
 
-  // Arrivée directe sur le jeu (lien, favori) : on passe d'abord par l'accueil,
+  if ("serviceWorker" in navigator) {
+    try { navigator.serviceWorker.register("sw.js").catch(function () {}); } catch (e) {}
+  }
+
+  // Arrivée directe sur la page (lien, favori) : on passe d'abord par l'accueil,
   // qui vérifie la connexion et récupère la dernière sauvegarde.
   var ok = false;
   try { ok = sessionStorage.getItem("hub:ok") === "1"; } catch (e) {}
   if (!ok) {
     location.replace(ACCUEIL + "?jeu=" + encodeURIComponent(ID));
-    document.write('<plaintext style="display:none">'); // empêche le jeu de démarrer
+    document.write('<plaintext style="display:none">'); // empêche la page de démarrer
     return;
   }
 
@@ -25,6 +29,7 @@
   var K = function (n) { return "hub:" + n + ":" + ID; };
   var get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
   var set = function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} };
+  var del = function (k) { try { localStorage.removeItem(k); } catch (e) {} };
 
   function lireEtat() {
     var o = {};
@@ -48,12 +53,17 @@
     if (document.visibilityState === "visible") { sec += 5; set(K("sec"), String(sec)); }
   }, 5000);
 
+  function horsLigne() { badge("Hors ligne : sauvegardé sur l'appareil"); }
+
   function envoyer(force) {
+    var etat = lireEtat(), s = JSON.stringify(etat);
+    var change = s !== dernier || sec !== secEnvoye || sessions !== sesEnvoye;
+    if (change) set(K("attente"), "1"); // modifications pas encore envoyées
     if (!uid) return Promise.resolve();
     if (enCours) return enCours;
-    var etat = lireEtat(), s = JSON.stringify(etat);
+    if (!change) return Promise.resolve();
     if (!force && s === dernier && sec - secEnvoye < 30 && sessions === sesEnvoye) return Promise.resolve();
-    if (s === dernier && sec === secEnvoye && sessions === sesEnvoye) return Promise.resolve();
+    if (navigator.onLine === false) { horsLigne(); return Promise.resolve(); }
     var maj = new Date().toISOString();
     badge("Sauvegarde…");
     enCours = sb.from("progression").upsert(
@@ -61,32 +71,37 @@
       { onConflict: "user_id,jeu" }
     ).then(function (r) {
       enCours = null;
-      if (r.error) { badge("Hors ligne : réessai bientôt", true); return; }
+      if (r.error) { horsLigne(); return; }
       dernier = s; secEnvoye = sec; sesEnvoye = sessions;
-      set(K("envoye"), s); set(K("ts"), maj);
+      set(K("envoye"), s); set(K("ts"), maj); del(K("attente"));
       badge("☁︎ Sauvegardé");
-    }, function () { enCours = null; badge("Hors ligne : réessai bientôt", true); });
+    }, function () { enCours = null; horsLigne(); });
     return enCours;
   }
 
-  sb.auth.getSession().then(function (r) {
-    var session = r.data && r.data.session;
-    if (!session) {
+  function demarrer() {
+    return sb.auth.getSession().then(function (r) {
+      var session = r.data && r.data.session;
+      if (session) { uid = session.user.id; set("hub:uid", uid); envoyer(true); return; }
+      if (navigator.onLine === false || get("hub:uid")) {
+        // Sans réseau (ou session à rafraîchir) : on continue, tout est gardé sur l'appareil
+        uid = null; horsLigne(); return;
+      }
       try { sessionStorage.removeItem("hub:ok"); } catch (e) {}
       location.replace(ACCUEIL + "?jeu=" + encodeURIComponent(ID));
-      return;
-    }
-    uid = session.user.id;
-    envoyer(true);
-  });
+    }, function () { horsLigne(); });
+  }
+  demarrer();
   setInterval(function () { envoyer(false); }, 8000);
+  window.addEventListener("online", function () { demarrer().then(function () { envoyer(true); }); });
+  window.addEventListener("offline", horsLigne);
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "hidden") envoyer(true);
   });
   window.addEventListener("pagehide", function () { envoyer(true); });
 
   // Petit bandeau : retour à l'accueil + état de la sauvegarde
-  var etiquette = null, texte = "☁︎ Connecté", rouge = false;
+  var etiquette = null, texte = navigator.onLine === false ? "Hors ligne : sauvegardé sur l'appareil" : "☁︎ Connecté", rouge = false;
   function badge(txt, alerte) {
     texte = txt; rouge = !!alerte;
     if (!etiquette) return;
@@ -95,7 +110,7 @@
   }
   function poser() {
     var b = document.createElement("div");
-    b.setAttribute("style", "position:fixed;left:10px;bottom:10px;z-index:2147483647;display:flex;align-items:center;gap:8px;" +
+    b.setAttribute("style", "position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:2147483647;display:flex;align-items:center;gap:8px;" +
       "padding:6px 8px 6px 6px;border-radius:999px;background:rgba(255,255,255,.92);color:#1b1b22;" +
       "box-shadow:0 2px 10px rgba(0,0,0,.18);font:600 13px/1.2 system-ui,sans-serif;max-width:calc(100vw - 20px)");
     var a = document.createElement("a");
