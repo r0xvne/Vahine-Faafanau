@@ -4,6 +4,6 @@
 // des données est assurée par les règles (RLS) de supabase/schema.sql.
 window.HUB_CONFIG = {
   url: "https://vmhuhwqxgeaqnaqkpoiq.supabase.co",
-  cle: "COLLE_ICI_LA_CLE_ANON_PUBLIQUE",   // longue chaîne qui commence par eyJ… ou sb_publishable_…
+  cle: "sb_publishable_HSTBxbEn_LXrKprHW0a7xw_1kGoNZZr",   // longue chaîne qui commence par eyJ… ou sb_publishable_…
   titre: "Vahine fa'afānau"
 };
