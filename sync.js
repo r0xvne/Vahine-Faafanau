@@ -46,7 +46,7 @@
   var sec = +get(K("sec")) || 0, secEnvoye = sec;
   var sessions = (+get(K("ses")) || 0) + 1, sesEnvoye = sessions - 1;
   set(K("ses"), String(sessions));
-  var uid = null, enCours = null;
+  var uid = null, enCours = null, sansScore = false;
 
   // Temps de révision : compté seulement quand la page est visible
   setInterval(function () {
@@ -66,11 +66,13 @@
     if (navigator.onLine === false) { horsLigne(); return Promise.resolve(); }
     var maj = new Date().toISOString();
     badge("Sauvegarde…");
-    enCours = sb.from("progression").upsert(
-      { user_id: uid, jeu: ID, etat: etat, secondes: sec, sessions: sessions, maj_le: maj },
-      { onConflict: "user_id,jeu" }
-    ).then(function (r) {
+    var ligne = { user_id: uid, jeu: ID, etat: etat, secondes: sec, sessions: sessions, maj_le: maj };
+    if (JEU.score && !sansScore) { try { ligne.score = Math.max(0, Math.round(JEU.score(etat)) || 0); } catch (e) {} }
+    enCours = sb.from("progression").upsert(ligne, { onConflict: "user_id,jeu" }).then(function (r) {
       enCours = null;
+      if (r.error && "score" in ligne && /score/i.test(r.error.message || "")) {
+        sansScore = true; return envoyer(true); // base pas encore mise à jour : on envoie sans le score
+      }
       if (r.error) { horsLigne(); return; }
       dernier = s; secEnvoye = sec; sesEnvoye = sessions;
       set(K("envoye"), s); set(K("ts"), maj); del(K("attente"));

@@ -71,6 +71,38 @@ input:focus{border-color:var(--accent);outline:none}
 .onglets button{flex:1;min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--soft);font-weight:700;font-size:16px}
 .onglets button.on{background:var(--accent);color:#fff}
 .game .tag{align-self:flex-start;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--accent-bg);color:var(--accent)}
+.av{width:40px;height:40px;border-radius:50%;flex:none;background:var(--accent-bg);color:var(--accent);display:inline-grid;place-items:center;font-weight:700;font-size:15px;overflow:hidden}
+.av img{width:100%;height:100%;object-fit:cover;display:block}
+.avbtn{padding:0;border:0;background:none;cursor:pointer;border-radius:50%;position:relative}
+.avbtn::after{content:"✎";position:absolute;right:-4px;bottom:-4px;width:18px;height:18px;border-radius:50%;background:var(--accent);color:#fff;font-size:11px;display:grid;place-items:center}
+.seg{display:flex;gap:4px;background:var(--bg);border:1px solid var(--line);padding:4px;border-radius:999px;max-width:300px;margin:0 auto 18px}
+.seg button{flex:1;min-height:38px;border:0;border-radius:999px;background:transparent;color:var(--soft);font-weight:700}
+.seg button.on{background:var(--accent);color:#fff}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin:4px 0 18px}
+.pod{flex:1;max-width:150px;text-align:center;--c:#b87333}
+.pod.p1{--c:#d4a017}.pod.p2{--c:#9aa3ad}
+.pod .av{width:64px;height:64px;font-size:22px;border:3px solid var(--c);margin:0 auto 6px}
+.pod.p1 .av{width:84px;height:84px;font-size:28px}
+.pod .nom{font-weight:700;font-size:14px;overflow-wrap:anywhere;line-height:1.25}
+.pod .val{color:var(--soft);font-size:13px}
+.pod .marche{margin-top:8px;border-radius:12px 12px 0 0;background:var(--c);color:#fff;font-weight:700;font-size:22px;display:grid;place-items:center}
+.p1 .marche{height:96px}.p2 .marche{height:70px}.p3 .marche{height:52px}
+.rank li .qui{display:flex;align-items:center;gap:10px;min-width:0}
+.rank .av{width:32px;height:32px;font-size:13px}
+.docform{display:grid;gap:10px}
+.docform .ligne{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.docform input[type=file]{min-height:auto;padding:10px;border-style:dashed}
+.docs{list-style:none;margin:16px 0 0;padding:0}
+.docs li{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.docs li:last-child{border:0}
+.docs .ico{width:42px;height:42px;border-radius:10px;background:var(--accent-bg);color:var(--accent);display:grid;place-items:center;font-weight:700;font-size:12px;flex:none}
+.docs .txt{flex:1;min-width:0}
+.docs .txt b{display:block;overflow-wrap:anywhere}
+.docs .txt span{color:var(--soft);font-size:14px}
+.docs .act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.acces .av{width:36px;height:36px;font-size:13px}
+.acces .g{display:flex;align-items:center;gap:10px;min-width:0}
 .rank{list-style:none;margin:0;padding:0}
 .rank li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .rank li:last-child{border:0}
@@ -100,7 +132,7 @@ input:focus{border-color:var(--accent);outline:none}
   <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-9.3-9A5.2 5.2 0 0 1 12 6.6 5.2 5.2 0 0 1 21.3 12C19 16.6 12 21 12 21z"/></svg></div>
   <h1 id="titre">Vahine fa'afānau</h1>
  </div>
- <div class="who" id="who" hidden><span>Connecté·e : <b id="pseudo"></b></span><button class="btn ghost small" id="sortir" type="button">Se déconnecter</button></div>
+ <div class="who" id="who" hidden><button class="avbtn" id="b-avatar" type="button" aria-label="Changer ma photo"><span class="av" id="mon-av"></span></button><span><b id="pseudo"></b></span><input type="file" id="f-avatar" accept="image/*" hidden><button class="btn ghost small" id="sortir" type="button">Se déconnecter</button></div>
 </header>
 
 <section class="panel setup" id="setup" hidden>
@@ -146,11 +178,28 @@ input:focus{border-color:var(--accent);outline:none}
  <div class="onglets" role="tablist" aria-label="Choisir une section">
   <button type="button" id="o-cours" role="tab">Cours</button>
   <button type="button" id="o-jeux" role="tab">Jeux</button>
+  <button type="button" id="o-docs" role="tab">Documents</button>
  </div>
  <div id="liste"></div>
- <h2>Classement du temps de révision</h2>
- <div class="panel"><ol class="rank" id="rank"><li class="note">Chargement…</li></ol>
- <p class="note" style="margin:10px 0 0">Seuls le pseudo et le temps passé sont visibles des autres. Tes réponses restent privées.</p></div>
+ <div id="docs" hidden>
+  <h2>Documents partagés</h2>
+  <div class="panel">
+   <form class="docform" id="f-doc">
+    <label for="i-doc-titre" style="margin:0">Ajouter un document (PDF, Word, PowerPoint, image… 50 Mo max)</label>
+    <input id="i-doc-titre" maxlength="120" placeholder="Titre, par exemple : Diapos RCF du Pr Perrotin">
+    <input id="i-doc-fichier" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.txt,image/*">
+    <div class="ligne"><button class="btn" id="b-doc" type="submit">Envoyer</button><span class="msg" id="m-doc" role="status" style="margin:0"></span></div>
+   </form>
+   <ul class="docs" id="l-docs"><li class="note">Chargement…</li></ul>
+  </div>
+ </div>
+ <h2>Classement</h2>
+ <div class="panel">
+  <div class="seg" id="c-seg" role="tablist" aria-label="Type de classement"><button type="button" id="c-score" role="tab">Score</button><button type="button" id="c-temps" role="tab">Temps de révision</button></div>
+  <div class="podium" id="podium"></div>
+  <ol class="rank" id="rank"><li class="note">Chargement…</li></ol>
+  <p class="note" style="margin:10px 0 0">Le score compte les questions et cartes maîtrisées et les records de chaque jeu. Seuls le pseudo, la photo, le score et le temps sont visibles des autres.</p>
+ </div>
  <h2>Installer l'application</h2>
  <div class="panel install" id="install">
   <button class="btn" id="b-install" type="button" hidden>Installer l'application</button>
@@ -254,7 +303,7 @@ $("sortir").onclick=async function(){
 };
 
 // ---------- Après connexion ----------
-var lignes={},moi=null,recup=false,lance=false;
+var lignes={},moi=null,recup=false,lance=false,estAdmin=false;
 
 function appliquerSauvegarde(rows){
  rows.forEach(function(row){
@@ -279,12 +328,15 @@ function ilya(iso){
 }
 
 var onglet=ls.get("hub:onglet")||"cours";
-function choisir(o){onglet=o;ls.set("hub:onglet",o);
- ["cours","jeux"].forEach(function(x){var b=$("o-"+x);b.classList.toggle("on",x===o);b.setAttribute("aria-selected",x===o);});afficher();}
-$("o-cours").onclick=function(){choisir("cours");};$("o-jeux").onclick=function(){choisir("jeux");};
+var ONGLETS=["cours","jeux","docs"];
+function choisir(o){onglet=o;ls.set("hub:onglet",o);afficher();if(o==="docs")chargerDocs();}
+ONGLETS.forEach(function(x){$("o-"+x).onclick=function(){choisir(x);};});
 function estCours(j){return j.type==="cours";}
+function scoreDe(j,etat){if(!j.score||!etat)return 0;try{return Math.max(0,Math.round(j.score(etat))||0);}catch(e){return 0;}}
 function afficher(){
- ["cours","jeux"].forEach(function(x){var b=$("o-"+x);b.classList.toggle("on",x===onglet);b.setAttribute("aria-selected",x===onglet);});
+ if(ONGLETS.indexOf(onglet)<0)onglet="cours";
+ ONGLETS.forEach(function(x){var b=$("o-"+x);b.classList.toggle("on",x===onglet);b.setAttribute("aria-selected",x===onglet);});
+ $("docs").hidden=onglet!=="docs";$("liste").hidden=onglet==="docs";
  var themes=[],parTheme={};
  JEUX.filter(function(j){return onglet==="cours"?estCours(j):!estCours(j);}).forEach(function(j){if(!parTheme[j.theme]){parTheme[j.theme]=[];themes.push(j.theme);}parTheme[j.theme].push(j);});
  var couleurs=["--t1","--t2","--t3","--t4"],cont=$("liste");cont.textContent="";
@@ -303,7 +355,7 @@ function afficher(){
     if(lu){st.className="st";st.textContent="✓ Lu · "+duree(r.secondes)+" de lecture";}
     else if(r&&r.secondes>0){st.className="st";st.textContent="Lu à "+mx+" % · "+ilya(r.maj_le);}
     else{st.className="st new";st.textContent="Pas encore ouvert";}
-   }else if(r&&(r.secondes>0||r.sessions>0)){st.className="st";st.textContent=duree(r.secondes)+" · "+r.sessions+" session"+(r.sessions>1?"s":"")+" · "+ilya(r.maj_le);}
+   }else if(r&&(r.secondes>0||r.sessions>0)){var sc=scoreDe(j,e);st.className="st";st.textContent=(sc?sc+" pts · ":"")+duree(r.secondes)+" · "+r.sessions+" session"+(r.sessions>1?"s":"")+" · "+ilya(r.maj_le);}
    else{st.className="st new";st.textContent="Pas encore commencé";}
    a.appendChild(h3);a.appendChild(p);a.appendChild(st);g.appendChild(a);
   });
@@ -315,15 +367,160 @@ function afficher(){
  $("s-jeux-l").textContent="cours et jeux ouverts";$("s-der").textContent=ilya(der);
 }
 
+// ---------- Avatars ----------
+function initiales(n){n=(n||"?").trim();var p=n.split(/[\s._-]+/).filter(Boolean);return((p[0]||"?")[0]+(p[1]?p[1][0]:"")).toUpperCase();}
+function avatarEl(nom,img,cls){
+ var a=document.createElement("span");a.className="av"+(cls?" "+cls:"");
+ if(img&&/^data:image\//.test(img)){var i=document.createElement("img");i.src=img;i.alt="";a.appendChild(i);}
+ else a.textContent=initiales(nom);
+ return a;
+}
+function remplirAvatar(el,nom,img){el.textContent="";var n=avatarEl(nom,img);while(n.firstChild)el.appendChild(n.firstChild);}
+// Recadre en carré au centre, 256 px, JPEG : léger (≈ 30 ko) et rond à l'affichage
+function imageVersAvatar(fichier){
+ return new Promise(function(ok,ko){
+  if(!fichier||!/^image\//.test(fichier.type||"image/")){ko(new Error("Choisis une image."));return;}
+  var url=URL.createObjectURL(fichier),img=new Image();
+  img.onload=function(){
+   var c=document.createElement("canvas"),T=256;c.width=T;c.height=T;
+   var m=Math.min(img.naturalWidth,img.naturalHeight),x=(img.naturalWidth-m)/2,y=(img.naturalHeight-m)/2;
+   var g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,T,T);g.drawImage(img,x,y,m,m,0,0,T,T);
+   URL.revokeObjectURL(url);
+   var d=c.toDataURL("image/jpeg",0.85);if(d.length>290000)d=c.toDataURL("image/jpeg",0.6);
+   ok(d);
+  };
+  img.onerror=function(){URL.revokeObjectURL(url);ko(new Error("Image illisible (essaie en JPEG ou PNG)."));};
+  img.src=url;
+ });
+}
+var monMail="",monAvatar=null;
+async function enregistrerAvatar(mail,fichier){
+ var d=await imageVersAvatar(fichier);
+ var r=await sb.from("avatars").upsert({email:mail,image:d,maj_le:new Date().toISOString()},{onConflict:"email"});
+ if(r.error)throw new Error(/avatars|relation|schema cache/i.test(r.error.message)?"La mise à jour de la base (maj-2.sql) n'a pas encore été faite.":r.error.message);
+ return d;
+}
+$("b-avatar").onclick=function(){if(navigator.onLine===false){alert("Il faut du réseau pour changer ta photo.");return;}$("f-avatar").click();};
+$("f-avatar").onchange=async function(){
+ var f=this.files[0];this.value="";if(!f||!monMail)return;
+ try{monAvatar=await enregistrerAvatar(monMail,f);ls.set("hub:avatar",monAvatar);remplirAvatar($("mon-av"),moi,monAvatar);classement();}
+ catch(e){alert(e.message);}
+};
+
+// ---------- Classement (score ou temps, avec podium) ----------
+var donneesCl=null,modeCl=ls.get("hub:cl")==="temps"?"temps":"score";
+$("c-score").onclick=function(){modeCl="score";ls.set("hub:cl",modeCl);dessinerCl();};
+$("c-temps").onclick=function(){modeCl="temps";ls.set("hub:cl",modeCl);dessinerCl();};
+function valCl(x){return modeCl==="score"?(x.score||0):(x.minutes||0);}
+function texteCl(x){return modeCl==="score"?(x.score||0)+" pts":duree((x.minutes||0)*60);}
+function noteCl(t){var ol=$("rank");ol.textContent="";$("podium").textContent="";var li=document.createElement("li");li.className="note";li.textContent=t;ol.appendChild(li);}
 async function classement(){
- var r=await sb.rpc("classement"),ol=$("rank");ol.textContent="";
- if(r.error||!r.data||!r.data.length){var li=document.createElement("li");li.className="note";li.textContent=r.error?"Classement indisponible pour le moment.":"Personne n'a encore révisé une minute : à toi de commencer !";ol.appendChild(li);return;}
- r.data.forEach(function(x,i){
-  var li=document.createElement("li");if(moi&&x.pseudo===moi)li.className="me";
-  var g=document.createElement("span"),n=document.createElement("span");n.className="n";n.textContent=(i+1)+".";
-  g.appendChild(n);g.appendChild(document.createTextNode(" "+x.pseudo));
-  var d=document.createElement("span");d.textContent=duree(x.minutes*60);
+ var r=await sb.rpc("classement");
+ if(r.error){noteCl("Classement indisponible pour le moment.");return;}
+ donneesCl=r.data||[];dessinerCl();
+}
+function dessinerCl(){
+ var avecScore=donneesCl&&donneesCl.some(function(x){return"score" in x;});
+ if(!avecScore)modeCl="temps";
+ $("c-seg").hidden=!avecScore;
+ ["score","temps"].forEach(function(m){var b=$("c-"+m);b.classList.toggle("on",m===modeCl);b.setAttribute("aria-selected",m===modeCl);});
+ if(!donneesCl)return;
+ var l=donneesCl.filter(function(x){return valCl(x)>0;}).sort(function(a,b){return valCl(b)-valCl(a)||(modeCl==="score"?(b.minutes||0)-(a.minutes||0):(b.score||0)-(a.score||0));});
+ if(!l.length){noteCl(modeCl==="score"?"Personne n'a encore de points : lance un jeu !":"Personne n'a encore révisé une minute : à toi de commencer !");return;}
+ // rangs ex aequo
+ var rg=[];l.forEach(function(x,i){rg[i]=(i&&valCl(x)===valCl(l[i-1]))?rg[i-1]:i+1;});
+ var estMoi=function(x){return x.moi===true||(x.moi===undefined&&moi&&x.pseudo===moi);};
+ var pod=$("podium");pod.textContent="";
+ [1,0,2].forEach(function(i){
+  var x=l[i];if(!x)return;
+  var d=document.createElement("div");d.className="pod p"+(i+1);
+  d.appendChild(avatarEl(x.pseudo,x.avatar||(estMoi(x)?monAvatar:null)));
+  var n=document.createElement("div");n.className="nom";n.textContent=x.pseudo+(estMoi(x)?" (toi)":"");
+  var v=document.createElement("div");v.className="val";v.textContent=texteCl(x);
+  var m=document.createElement("div");m.className="marche";m.textContent=rg[i];
+  d.appendChild(n);d.appendChild(v);d.appendChild(m);pod.appendChild(d);
+ });
+ var ol=$("rank");ol.textContent="";
+ l.slice(3).forEach(function(x,k){
+  var i=k+3,li=document.createElement("li");if(estMoi(x))li.className="me";
+  var g=document.createElement("span");g.className="qui";
+  var n=document.createElement("span");n.className="n";n.textContent=rg[i]+".";
+  var p=document.createElement("span");p.textContent=x.pseudo;
+  g.appendChild(n);g.appendChild(avatarEl(x.pseudo,x.avatar));g.appendChild(p);
+  var d=document.createElement("span");d.textContent=texteCl(x);
   li.appendChild(g);li.appendChild(d);ol.appendChild(li);
+ });
+ if(l.length<=3){var li=document.createElement("li");li.className="note";li.textContent=l.length<3?"La place est libre sur le podium !":"";if(l.length<3)ol.appendChild(li);}
+}
+
+// ---------- Documents partagés ----------
+var docsCharges=false;
+function taille(o){o=+o||0;if(o<1024*1024)return Math.max(1,Math.round(o/1024))+" ko";return(o/1048576).toFixed(1).replace(".",",")+" Mo";}
+function ext(nom){var m=/\.([a-z0-9]{1,5})$/i.exec(nom||"");return m?m[1].toUpperCase():"DOC";}
+function noteDocs(t){var ul=$("l-docs");ul.textContent="";var li=document.createElement("li");li.className="note";li.textContent=t;ul.appendChild(li);}
+async function chargerDocs(force){
+ if(docsCharges&&!force)return;
+ if(navigator.onLine===false){noteDocs("Les documents partagés s'affichent quand tu as du réseau.");return;}
+ var r=await sb.rpc("liste_documents");
+ if(r.error){noteDocs(/liste_documents|function|schema cache/i.test(r.error.message)?"Les documents ne sont pas encore activés (la mise à jour maj-2.sql doit être lancée dans Supabase).":"Liste indisponible pour le moment.");return;}
+ docsCharges=true;
+ var ul=$("l-docs");ul.textContent="";
+ if(!r.data.length){noteDocs("Aucun document pour l'instant. Ajoute le premier !");return;}
+ r.data.forEach(function(d){
+  var li=document.createElement("li");
+  var ic=document.createElement("span");ic.className="ico";ic.textContent=ext(d.chemin);
+  var t=document.createElement("div");t.className="txt";
+  var b=document.createElement("b");b.textContent=d.titre;
+  var i=document.createElement("span");i.textContent=(d.auteur_pseudo||"?")+" · "+taille(d.taille)+" · "+ilya(d.ajoute_le);
+  t.appendChild(b);t.appendChild(i);
+  var act=document.createElement("div");act.className="act";
+  var o=document.createElement("button");o.type="button";o.className="btn small";o.textContent="Ouvrir";
+  o.onclick=async function(){
+   var w=window.open("","_blank");
+   var u=await sb.storage.from("documents").createSignedUrl(d.chemin,3600);
+   if(u.error||!u.data){if(w)w.close();alert("Impossible d'ouvrir ce document : "+((u.error&&u.error.message)||""));return;}
+   if(w)w.location.href=u.data.signedUrl;else location.href=u.data.signedUrl;
+  };
+  act.appendChild(o);
+  if(d.a_moi||estAdmin){
+   var x=document.createElement("button");x.type="button";x.className="btn ghost small";x.textContent="Supprimer";
+   x.setAttribute("aria-label","Supprimer "+d.titre);
+   x.onclick=async function(){
+    if(!confirm("Supprimer « "+d.titre+" » pour tout le monde ?"))return;
+    await sb.storage.from("documents").remove([d.chemin]);
+    var z=await sb.from("documents").delete().eq("id",d.id);
+    msg("m-doc",z.error?"Erreur : "+z.error.message:"Document supprimé.",z.error?"ko":"ok");chargerDocs(true);
+   };
+   act.appendChild(x);
+  }
+  li.appendChild(ic);li.appendChild(t);li.appendChild(act);ul.appendChild(li);
+ });
+}
+function nomSur(n){return(n||"fichier").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Za-z0-9._-]+/g,"-").replace(/-+/g,"-").slice(-80);}
+$("f-doc").addEventListener("submit",async function(ev){
+ ev.preventDefault();
+ var f=$("i-doc-fichier").files[0],titre=$("i-doc-titre").value.trim();
+ if(!f){msg("m-doc","Choisis un fichier.","ko");return;}
+ if(f.size>50*1024*1024){msg("m-doc","Fichier trop lourd (50 Mo maximum).","ko");return;}
+ if(navigator.onLine===false){msg("m-doc","Pas de réseau : réessaie avec internet.","ko");return;}
+ if(!titre)titre=f.name.replace(/\.[^.]+$/,"");
+ var uid=ls.get("hub:uid"),chemin=uid+"/"+Date.now()+"-"+nomSur(f.name);
+ $("b-doc").disabled=true;msg("m-doc","Envoi en cours…");
+ var u=await sb.storage.from("documents").upload(chemin,f,{contentType:f.type||"application/octet-stream",upsert:false});
+ if(u.error){$("b-doc").disabled=false;msg("m-doc",/bucket|not found/i.test(u.error.message)?"Les documents ne sont pas encore activés (maj-2.sql).":"Envoi impossible : "+u.error.message,"ko");return;}
+ var r=await sb.from("documents").insert({titre:titre.slice(0,120),chemin:chemin,type:f.type||null,taille:f.size});
+ $("b-doc").disabled=false;
+ if(r.error){await sb.storage.from("documents").remove([chemin]);msg("m-doc","Erreur : "+r.error.message,"ko");return;}
+ $("f-doc").reset();msg("m-doc","Document ajouté, merci !","ok");chargerDocs(true);
+});
+
+// Met à jour le score enregistré (pour le classement) à partir de la progression
+function majScores(rows){
+ rows.forEach(function(r){
+  if(!("score" in r))return;
+  var j=JEUX.filter(function(x){return x.id===r.jeu;})[0];if(!j||!j.score)return;
+  var sc=scoreDe(j,r.etat);
+  if(sc!==r.score){r.score=sc;sb.from("progression").update({score:sc}).eq("user_id",ls.get("hub:uid")).eq("jeu",r.jeu).then(function(){},function(){});}
  });
 }
 
@@ -357,10 +554,11 @@ async function demarrer(){
  if(!hors){
   try{
    var res=await Promise.all([
-    sb.from("progression").select("jeu,etat,secondes,sessions,maj_le"),
+    sb.from("progression").select("jeu,etat,secondes,sessions,maj_le,score"),
     sb.from("profils").select("pseudo").eq("id",uid).maybeSingle()
    ]);
-   if(!res[0].error){rows=res[0].data||[];ls.set("hub:lignes",JSON.stringify(rows));}
+   if(res[0].error&&/score/i.test(res[0].error.message||""))res[0]=await sb.from("progression").select("jeu,etat,secondes,sessions,maj_le");
+   if(!res[0].error){rows=res[0].data||[];ls.set("hub:lignes",JSON.stringify(rows));majScores(rows);}
    if(res[1].data&&res[1].data.pseudo){pseudo=res[1].data.pseudo;ls.set("hub:pseudo",pseudo);}
   }catch(e){}
  }
@@ -368,13 +566,22 @@ async function demarrer(){
  lignes={};rows.forEach(function(r){lignes[r.jeu]=r;});
  moi=pseudo||ls.get("hub:pseudo")||(s?s.user.email.split("@")[0]:"");
  $("pseudo").textContent=moi;
+ estAdmin=!!droits.admin;
+ if(s){monMail=s.user.email.toLowerCase();}
+ monAvatar=ls.get("hub:avatar");remplirAvatar($("mon-av"),moi,monAvatar);
+ if(!hors&&monMail){sb.from("avatars").select("image").eq("email",monMail).maybeSingle().then(function(a){
+  if(a.error)return;monAvatar=(a.data&&a.data.image)||null;
+  if(monAvatar)ls.set("hub:avatar",monAvatar);else ls.del("hub:avatar");
+  remplirAvatar($("mon-av"),moi,monAvatar);if(donneesCl)dessinerCl();
+ },function(){});}
  $("horsligne").hidden=!hors;
  try{sessionStorage.setItem("hub:ok","1");}catch(e){}
  if(jeuDemande){var j=JEUX.filter(function(x){return x.id===jeuDemande;})[0];if(j){location.replace(j.fichier);return;}}
  if(location.hash)history.replaceState(null,"",location.pathname);
  montrer("ecran-jeux");afficher();
- if(hors){var ol=$("rank");ol.textContent="";var li=document.createElement("li");li.className="note";li.textContent="Le classement s'affiche quand tu as du réseau.";ol.appendChild(li);}
+ if(hors){noteCl("Le classement s'affiche quand tu as du réseau.");$("c-seg").hidden=true;}
  else classement();
+ if(onglet==="docs")chargerDocs();
  if(droits.admin&&!hors&&s){$("admin").hidden=false;moiMail=s.user.email.toLowerCase();chargerAcces();}
 }
 addEventListener("online",function(){if(!$("ecran-jeux").hidden&&!$("horsligne").hidden){location.reload();}});
@@ -396,16 +603,39 @@ if("serviceWorker" in navigator){try{navigator.serviceWorker.register("sw.js").c
 // ---------- Gestion des accès (admin) ----------
 var moiMail="";
 async function chargerAcces(){
- var r=await sb.rpc("liste_acces"),ul=$("l-acces");ul.textContent="";
+ var res=await Promise.all([sb.rpc("liste_acces"),sb.from("avatars").select("email,image")]);
+ var r=res[0],avs={},ul=$("l-acces");ul.textContent="";
  if(r.error){msg("m-acces","Liste indisponible : "+r.error.message,"ko");return;}
+ var sansAvatars=!!res[1].error;
+ (res[1].data||[]).forEach(function(x){avs[x.email]=x.image;});
+ if(sansAvatars)msg("m-acces","Pour activer photos, score et documents : lance le fichier maj-2.sql dans le SQL Editor de Supabase.","ko");
  (r.data||[]).forEach(function(a){
-  var li=document.createElement("li"),g=document.createElement("div");
+  var li=document.createElement("li"),g=document.createElement("div");g.className="g";
   var em=document.createElement("div");em.className="em";em.textContent=a.email;
   if(a.admin){var t=document.createElement("span");t.className="tag";t.textContent="admin";em.appendChild(t);}
   var inf=document.createElement("div");
   if(a.pseudo){inf.className="in ok";inf.textContent="Compte créé : "+a.pseudo+" · "+duree(a.minutes*60)+" de révision";}
   else{inf.className="in";inf.textContent="Pas encore inscrit·e";}
-  g.appendChild(em);g.appendChild(inf);li.appendChild(g);
+  var bloc=document.createElement("div");bloc.style.minWidth="0";bloc.appendChild(em);bloc.appendChild(inf);
+  g.appendChild(avatarEl(a.pseudo||a.email,avs[a.email]));g.appendChild(bloc);li.appendChild(g);
+  var boutons=document.createElement("div");boutons.style.cssText="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end";
+  if(!sansAvatars){
+   var ph=document.createElement("button");ph.type="button";ph.className="btn ghost small";ph.textContent=avs[a.email]?"Changer la photo":"Photo";
+   ph.setAttribute("aria-label","Photo de "+a.email);
+   ph.onclick=function(){
+    var inp=document.createElement("input");inp.type="file";inp.accept="image/*";
+    inp.onchange=async function(){
+     if(!inp.files[0])return;
+     try{var d=await enregistrerAvatar(a.email,inp.files[0]);msg("m-acces","Photo de "+a.email+" enregistrée.","ok");
+      if(a.email===monMail){monAvatar=d;ls.set("hub:avatar",d);remplirAvatar($("mon-av"),moi,d);}
+      chargerAcces();classement();}
+     catch(e){msg("m-acces",e.message,"ko");}
+    };
+    inp.click();
+   };
+   boutons.appendChild(ph);
+  }
+  li.appendChild(boutons);
   if(a.email!==moiMail){
    var b=document.createElement("button");b.type="button";b.className="btn ghost small";b.textContent="Retirer";
    b.setAttribute("aria-label","Retirer l'accès de "+a.email);
@@ -414,7 +644,7 @@ async function chargerAcces(){
     var d=await sb.from("autorises").delete().eq("email",a.email);
     msg("m-acces",d.error?"Erreur : "+d.error.message:a.email+" n'a plus accès.",d.error?"ko":"ok");chargerAcces();
    };
-   li.appendChild(b);
+   boutons.appendChild(b);
   }
   ul.appendChild(li);
  });

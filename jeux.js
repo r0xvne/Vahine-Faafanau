@@ -2,6 +2,10 @@
 // 1. déposer son fichier jeu-xxx.html à côté des autres
 // 2. ajouter une ligne ici (id unique, cles = débuts des clés localStorage du jeu)
 // 3. coller les 4 lignes <script> dans le <head> du jeu (config.js, supabase, jeux.js, sync.js)
+// Score d'un jeu = éléments maîtrisés + records, calculé à partir de la sauvegarde.
+var _lire = function (e, k) { try { return JSON.parse(e[k]); } catch (x) { return null; } };
+var _somme = function (o) { var t = 0; for (var k in (o || {})) t += +o[k] || 0; return t; };
+var _compte = function (o, f) { var n = 0; for (var k in (o || {})) if (f(o[k])) n++; return n; };
 window.JEUX = [
   // ---------- COURS (type: "cours") ----------
   { id: "cours-rcf-polycopie", type: "cours", titre: "RCF : bases physiologiques et hypoxie pendant le travail", theme: "Grossesse et accouchement",
@@ -28,23 +32,30 @@ window.JEUX = [
   // ---------- JEUX ----------
   { id: "revisions-maieutique", titre: "Jeux – Mission Perrotin de novembre 2026", theme: "Grossesse et accouchement",
     desc: "Le grand jeu de révision : questions, cartes et défis sur tous les cours.",
-    fichier: "jeu-revisions-maieutique.html", cles: ["maieutique-jeux-v1"] },
+    fichier: "jeu-revisions-maieutique.html",
+    score: function (e) { var s = _lire(e, "maieutique-jeux-v1") || {}; return _compte(s.it, function (r) { return r && r.l === 1; }) + _somme(s.best); }, cles: ["maieutique-jeux-v1"] },
   { id: "rcf", titre: "Lecture de RCF", theme: "Grossesse et accouchement",
     desc: "Dix tracés simulés à analyser critère par critère, avec correction CNGOF.",
-    fichier: "jeu-rcf.html", cles: ["rcf-jeu"] },
+    fichier: "jeu-rcf.html",
+    score: function (e) { var s = _lire(e, "rcf-jeu") || {}; return _somme(s.pts); }, cles: ["rcf-jeu"] },
   { id: "metrorragies-t3", titre: "Métrorragies du 3e trimestre", theme: "Grossesse et accouchement",
     desc: "Les saignements du 3e trimestre : cas, cartes et mots croisés.",
-    fichier: "jeu-metrorragies-t3.html", cles: ["mt3"] },
+    fichier: "jeu-metrorragies-t3.html",
+    score: function (e) { return _compte(_lire(e, "mt3k"), function (v) { return v === "k"; }) + Math.round((_lire(e, "mt3best") || 0) / 10); }, cles: ["mt3"] },
   { id: "perinee", titre: "Révise ton périnée", theme: "Rééducation périnéale",
     desc: "Anatomie et rééducation du périnée en questions.",
-    fichier: "jeu-perinee.html", cles: ["reeduc-perinee-v1"] },
+    fichier: "jeu-perinee.html",
+    score: function (e) { var s = _lire(e, "reeduc-perinee-v1") || {}; return _compte(s.q, function (v) { return v === 1; }) + (s.best || 0); }, cles: ["reeduc-perinee-v1"] },
   { id: "schemas-perinee", titre: "Schémas du périnée", theme: "Rééducation périnéale",
     desc: "Les schémas anatomiques à légender.",
-    fichier: "jeu-schemas-perinee.html", cles: ["schemas-perinee-v1"] },
+    fichier: "jeu-schemas-perinee.html",
+    score: function (e) { return _somme(_lire(e, "schemas-perinee-v1")); }, cles: ["schemas-perinee-v1"] },
   { id: "statique-pelvienne", titre: "Statique pelvienne", theme: "Rééducation périnéale",
     desc: "S'entraîner jusqu'à savoir le cours par cœur.",
-    fichier: "jeu-statique-pelvienne.html", cles: ["statpelv1"] },
+    fichier: "jeu-statique-pelvienne.html",
+    score: function (e) { var s = _lire(e, "statpelv1") || {}, ok = function (r) { return r && r[2] === 1; }; return _compte(s.q, ok) + _compte(s.v, ok) + _compte(s.c, ok) + (s.best || 0); }, cles: ["statpelv1"] },
   { id: "legislation", titre: "Législation et prescription SF", theme: "Exercice professionnel",
     desc: "Droit de prescription et cadre légal de la sage-femme.",
-    fichier: "jeu-legislation.html", cles: ["sf-"] }
+    fichier: "jeu-legislation.html",
+    score: function (e) { return _compte(_lire(e, "sf-known"), function (v) { return v === true; }) + (_lire(e, "sf-best") || 0); }, cles: ["sf-"] }
 ];
