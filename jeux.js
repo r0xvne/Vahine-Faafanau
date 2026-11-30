@@ -26,7 +26,7 @@ window.JEUX = [
     desc: "Types d'IU, physiologie, examens, traitements et rééducation.",
     fichier: "cours-incontinence.html", cles: ["cours-incontinence-"] },
   // ---------- JEUX ----------
-  { id: "revisions-maieutique", titre: "Révisions maïeutique", theme: "Grossesse et accouchement",
+  { id: "revisions-maieutique", titre: "Jeux – Mission Perrotin de novembre 2026", theme: "Grossesse et accouchement",
     desc: "Le grand jeu de révision : questions, cartes et défis sur tous les cours.",
     fichier: "jeu-revisions-maieutique.html", cles: ["maieutique-jeux-v1"] },
   { id: "rcf", titre: "Lecture de RCF", theme: "Grossesse et accouchement",
