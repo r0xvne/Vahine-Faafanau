@@ -381,7 +381,8 @@ function ordre(o){
   if(pos<0){liste.push(titreDefaut(o,j.theme));pos=liste.length;}
   liste.splice(pos,0,it);
  });
- return liste;
+ // les rubriques automatiques (thèmes) restées vides disparaissent
+ return liste.filter(function(it,i){return!(it.genre==="titre"&&/^t:defaut-/.test(it.id)&&(i+1>=liste.length||liste[i+1].genre==="titre"));});
 }
 function carteJeu(j,couleur){
  var r=lignes[j.id],a=document.createElement("a");
@@ -429,7 +430,7 @@ function afficher(){
  });
  $("barre").hidden=!tableau;$("b-orga").classList.toggle("on",orgaOn);
  var tot=0,n=0,der=null;
- Object.keys(lignes).forEach(function(k){var r=lignes[k];tot+=r.secondes||0;if(r.sessions>0)n++;if(!der||r.maj_le>der)der=r.maj_le;});
+ Object.keys(lignes).forEach(function(k){var r=lignes[k];tot+=r.secondes||0;if(r.sessions>0&&JEUX.some(function(j){return j.id===k;}))n++;if(!der||r.maj_le>der)der=r.maj_le;});
  $("s-temps").textContent=duree(tot);$("s-jeux").textContent=n+" / "+JEUX.length;
  $("s-jeux-l").textContent="cours et jeux ouverts";$("s-der").textContent=ilya(der);
 }

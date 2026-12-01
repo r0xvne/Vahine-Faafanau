@@ -1,15 +1,13 @@
 // Fichier généré par outils/build-sw.py : ne pas modifier à la main.
 // Met tout le site en mémoire sur l'appareil pour qu'il marche sans internet.
-const VERSION = "20261130-143650";
+const VERSION = "20261130-153704";
 const CACHE = "faafanau-" + VERSION;
 const FICHIERS = [
  "./",
  "config.js",
- "cours-incontinence.html",
  "cours-metrorragies-t1.html",
  "cours-rcf-fiche.html",
  "cours-rcf-polycopie.html",
- "cours-reeducation-perineale.html",
  "cours-rubeole.html",
  "cours-toxo-rubeole.html",
  "icone-180.png",
@@ -18,13 +16,9 @@ const FICHIERS = [
  "icone-maskable-512.png",
  "index.html",
  "installer.html",
- "jeu-legislation.html",
  "jeu-metrorragies-t3.html",
- "jeu-perinee.html",
  "jeu-rcf.html",
  "jeu-revisions-maieutique.html",
- "jeu-schemas-perinee.html",
- "jeu-statique-pelvienne.html",
  "jeux.js",
  "manifest.webmanifest",
  "sortable.min.js",
