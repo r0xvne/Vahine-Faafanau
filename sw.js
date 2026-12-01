@@ -1,6 +1,6 @@
 // Fichier généré par outils/build-sw.py : ne pas modifier à la main.
 // Met tout le site en mémoire sur l'appareil pour qu'il marche sans internet.
-const VERSION = "20261130-135824";
+const VERSION = "20261130-143650";
 const CACHE = "faafanau-" + VERSION;
 const FICHIERS = [
  "./",
@@ -27,6 +27,7 @@ const FICHIERS = [
  "jeu-statique-pelvienne.html",
  "jeux.js",
  "manifest.webmanifest",
+ "sortable.min.js",
  "supabase.js",
  "sync.js"
 ];

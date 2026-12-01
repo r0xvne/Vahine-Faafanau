@@ -17,6 +17,7 @@
 <script src="config.js"></script>
 <script src="supabase.js"></script>
 <script src="jeux.js"></script>
+<script src="sortable.min.js" defer></script>
 <style>
 :root{color-scheme:light dark;
  --bg:light-dark(#fbf8f5,#131417);--card:light-dark(#ffffff,#1c1d22);--ink:light-dark(#1b1b22,#ececf1);
@@ -90,6 +91,22 @@ input:focus{border-color:var(--accent);outline:none}
 .rank li .qui{display:flex;align-items:center;gap:10px;min-width:0}
 .rank .av{width:32px;height:32px;font-size:13px}
 .docform{display:grid;gap:10px}
+.barre{display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 6px}
+.barre .btn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.docform .deux{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.docform select{min-height:46px;border:1px solid var(--line);border-radius:12px;padding:0 10px;background:var(--bg);font:inherit;color:inherit;width:100%}
+.game.doc{cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%}
+.game.doc .typ{display:inline-block;align-self:flex-start;font-size:11px;font-weight:700;letter-spacing:.04em;background:var(--accent-bg);color:var(--accent);border-radius:6px;padding:2px 6px;margin-bottom:6px}
+.orga{list-style:none;margin:10px 0 0;padding:0}
+.orga li{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 4px;margin:0 0 6px}
+.orga li.titre{background:var(--accent-bg);border-color:transparent;margin-top:14px}
+.orga li.titre .lib{font-weight:700;font-size:17px}
+.orga .poig{touch-action:none;cursor:grab;width:36px;height:40px;display:grid;place-items:center;color:var(--soft);font-size:20px;flex:none;user-select:none;-webkit-user-select:none}
+.orga .lib{flex:1;min-width:0;overflow-wrap:anywhere}
+.orga .lib small{display:block;color:var(--soft);font-size:12px;font-weight:400}
+.orga .mini{border:1px solid var(--line);background:var(--bg);border-radius:10px;min-width:36px;height:36px;font-size:15px;color:inherit;cursor:pointer;flex:none}
+.orga .fantome{opacity:.35}
+.orga .choisi{box-shadow:0 8px 24px rgba(0,0,0,.18)}
 .docform .ligne{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .docform input[type=file]{min-height:auto;padding:10px;border-style:dashed}
 .docs{list-style:none;margin:16px 0 0;padding:0}
@@ -178,20 +195,28 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
  <div class="onglets" role="tablist" aria-label="Choisir une section">
   <button type="button" id="o-cours" role="tab">Cours</button>
   <button type="button" id="o-jeux" role="tab">Jeux</button>
-  <button type="button" id="o-docs" role="tab">Documents</button>
  </div>
  <div id="liste"></div>
- <div id="docs" hidden>
-  <h2>Documents partagés</h2>
-  <div class="panel">
-   <form class="docform" id="f-doc">
-    <label for="i-doc-titre" style="margin:0">Ajouter un document (PDF, Word, PowerPoint, image… 50 Mo max)</label>
-    <input id="i-doc-titre" maxlength="120" placeholder="Titre, par exemple : Diapos RCF du Pr Perrotin">
-    <input id="i-doc-fichier" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.txt,image/*">
-    <div class="ligne"><button class="btn" id="b-doc" type="submit">Envoyer</button><span class="msg" id="m-doc" role="status" style="margin:0"></span></div>
-   </form>
-   <ul class="docs" id="l-docs"><li class="note">Chargement…</li></ul>
-  </div>
+ <div class="barre" id="barre" hidden>
+  <button type="button" class="btn ghost small" id="b-ajout">+ Ajouter un document</button>
+  <button type="button" class="btn ghost small" id="b-orga">✎ Organiser</button>
+ </div>
+ <div class="panel" id="ajout" hidden>
+  <form class="docform" id="f-doc">
+   <label for="i-doc-fichier" style="margin:0">Ajouter un document (PDF, Word, PowerPoint, image… 50 Mo max)</label>
+   <input id="i-doc-fichier" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.txt,image/*">
+   <input id="i-doc-titre" maxlength="120" placeholder="Titre, par exemple : Diapos RCF du Pr Perrotin">
+   <div class="deux">
+    <div><label for="i-doc-onglet" style="margin:0 0 4px">Onglet</label><select id="i-doc-onglet"><option value="cours">Cours</option><option value="jeux">Jeux</option></select></div>
+    <div><label for="i-doc-rub" style="margin:0 0 4px">Sous le titre</label><select id="i-doc-rub"></select></div>
+   </div>
+   <div class="ligne"><button class="btn" id="b-doc" type="submit">Envoyer</button><button class="btn ghost small" id="b-doc-annuler" type="button">Annuler</button><span class="msg" id="m-doc" role="status" style="margin:0"></span></div>
+  </form>
+ </div>
+ <div id="orga" hidden>
+  <p class="note" style="margin:6px 0">Glisse les éléments avec la poignée ⠿. Tout le monde voit le même rangement.</p>
+  <div class="barre"><button type="button" class="btn small" id="b-titre">+ Ajouter un titre</button><span class="msg" id="m-orga" role="status" style="margin:0"></span></div>
+  <ul class="orga" id="l-orga"></ul>
  </div>
  <h2>Classement</h2>
  <div class="panel">
@@ -328,39 +353,81 @@ function ilya(iso){
 }
 
 var onglet=ls.get("hub:onglet")||"cours";
-var ONGLETS=["cours","jeux","docs"];
-function choisir(o){onglet=o;ls.set("hub:onglet",o);afficher();if(o==="docs")chargerDocs();}
+var ONGLETS=["cours","jeux"];
+function choisir(o){if(orgaOn)finirOrga();onglet=o;ls.set("hub:onglet",o);afficher();}
 ONGLETS.forEach(function(x){$("o-"+x).onclick=function(){choisir(x);};});
 function estCours(j){return j.type==="cours";}
 function scoreDe(j,etat){if(!j.score||!etat)return 0;try{return Math.max(0,Math.round(j.score(etat))||0);}catch(e){return 0;}}
+
+// ---------- Tableau (façon Padlet) : titres, cours/jeux et documents rangés à la main ----------
+var tableau=null; // lignes de lire_tableau(), ou null si indisponible
+function slug(t){return String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40)||"x";}
+function jeuxDe(o){return JEUX.filter(function(j){return o==="cours"?estCours(j):!estCours(j);});}
+function titreDefaut(o,theme){return{id:"t:defaut-"+o+"-"+slug(theme),genre:"titre",titre:theme,virtuel:true};}
+// Ordre affiché d'un onglet : ce qui est enregistré, plus les nouveaux cours/jeux rangés avec leur thème
+function ordre(o){
+ var liste=[],vus={};
+ var lignesT=(tableau||[]).filter(function(r){return r.onglet===o;}).sort(function(a,b){return a.rang-b.rang||String(a.ajoute_le).localeCompare(String(b.ajoute_le));});
+ lignesT.forEach(function(r){
+  if(r.genre==="jeu"){var j=JEUX.filter(function(x){return"jeu:"+x.id===r.id;})[0];if(!j||(o==="cours")!==estCours(j)||vus[r.id])return;vus[r.id]=1;liste.push({id:r.id,genre:"jeu",jeu:j});}
+  else if(r.genre==="titre")liste.push({id:r.id,genre:"titre",titre:r.titre||"Sans titre"});
+  else liste.push({id:r.id,genre:"doc",titre:r.titre,doc:r});
+ });
+ jeuxDe(o).forEach(function(j){
+  var id="jeu:"+j.id;if(vus[id])return;vus[id]=1;
+  var it={id:id,genre:"jeu",jeu:j,virtuel:true},k,pos=-1;
+  for(k=liste.length-1;k>=0;k--)if(liste[k].genre==="jeu"&&liste[k].jeu.theme===j.theme){pos=k+1;break;}
+  if(pos<0)for(k=0;k<liste.length;k++)if(liste[k].genre==="titre"&&liste[k].titre===j.theme){pos=k+1;while(pos<liste.length&&liste[pos].genre!=="titre")pos++;break;}
+  if(pos<0){liste.push(titreDefaut(o,j.theme));pos=liste.length;}
+  liste.splice(pos,0,it);
+ });
+ return liste;
+}
+function carteJeu(j,couleur){
+ var r=lignes[j.id],a=document.createElement("a");
+ a.className="game";a.href=j.fichier;a.style.setProperty("--c","var("+couleur+")");
+ var h3=document.createElement("h3");h3.textContent=j.titre;
+ var p=document.createElement("p");p.textContent=j.desc||"";
+ var st=document.createElement("span");
+ var e=(r&&r.etat)||{};
+ if(estCours(j)){
+  var lu=e[j.id+"-lu"]==="1",mx=+e[j.id+"-max"]||0;
+  if(lu){st.className="st";st.textContent="✓ Lu · "+duree(r.secondes)+" de lecture";}
+  else if(r&&r.secondes>0){st.className="st";st.textContent="Lu à "+mx+" % · "+ilya(r.maj_le);}
+  else{st.className="st new";st.textContent="Pas encore ouvert";}
+ }else if(r&&(r.secondes>0||r.sessions>0)){var sc=scoreDe(j,e);st.className="st";st.textContent=(sc?sc+" pts · ":"")+duree(r.secondes)+" · "+r.sessions+" session"+(r.sessions>1?"s":"")+" · "+ilya(r.maj_le);}
+ else{st.className="st new";st.textContent="Pas encore commencé";}
+ a.appendChild(h3);a.appendChild(p);a.appendChild(st);return a;
+}
+function carteDoc(d,couleur){
+ var a=document.createElement("button");a.type="button";a.className="game doc";a.style.setProperty("--c","var("+couleur+")");
+ var t=document.createElement("span");t.className="typ";t.textContent=ext(d.chemin);
+ var h3=document.createElement("h3");h3.textContent=d.titre;
+ var p=document.createElement("p");p.textContent="Ajouté par "+(d.auteur_pseudo||"?")+" · "+taille(d.taille);
+ var st=document.createElement("span");st.className="st";st.textContent="Document · "+ilya(d.ajoute_le);
+ a.appendChild(t);a.appendChild(h3);a.appendChild(p);a.appendChild(st);
+ a.onclick=function(){ouvrirDoc(d);};
+ return a;
+}
+async function ouvrirDoc(d){
+ if(navigator.onLine===false){alert("Il faut du réseau pour ouvrir un document partagé.");return;}
+ var w=window.open("","_blank");
+ var u=await sb.storage.from("documents").createSignedUrl(d.chemin,3600);
+ if(u.error||!u.data){if(w)w.close();alert("Impossible d'ouvrir ce document : "+((u.error&&u.error.message)||""));return;}
+ if(w)w.location.href=u.data.signedUrl;else location.href=u.data.signedUrl;
+}
 function afficher(){
  if(ONGLETS.indexOf(onglet)<0)onglet="cours";
  ONGLETS.forEach(function(x){var b=$("o-"+x);b.classList.toggle("on",x===onglet);b.setAttribute("aria-selected",x===onglet);});
- $("docs").hidden=onglet!=="docs";$("liste").hidden=onglet==="docs";
- var themes=[],parTheme={};
- JEUX.filter(function(j){return onglet==="cours"?estCours(j):!estCours(j);}).forEach(function(j){if(!parTheme[j.theme]){parTheme[j.theme]=[];themes.push(j.theme);}parTheme[j.theme].push(j);});
  var couleurs=["--t1","--t2","--t3","--t4"],cont=$("liste");cont.textContent="";
- themes.forEach(function(t,ti){
-  var h=document.createElement("h2");h.textContent=t;cont.appendChild(h);
-  var g=document.createElement("div");g.className="grid";
-  parTheme[t].forEach(function(j){
-   var r=lignes[j.id],a=document.createElement("a");
-   a.className="game";a.href=j.fichier;a.style.setProperty("--c","var("+couleurs[ti%4]+")");
-   var h3=document.createElement("h3");h3.textContent=j.titre;
-   var p=document.createElement("p");p.textContent=j.desc||"";
-   var st=document.createElement("span");
-   var e=(r&&r.etat)||{};
-   if(estCours(j)){
-    var lu=e[j.id+"-lu"]==="1",mx=+e[j.id+"-max"]||0;
-    if(lu){st.className="st";st.textContent="✓ Lu · "+duree(r.secondes)+" de lecture";}
-    else if(r&&r.secondes>0){st.className="st";st.textContent="Lu à "+mx+" % · "+ilya(r.maj_le);}
-    else{st.className="st new";st.textContent="Pas encore ouvert";}
-   }else if(r&&(r.secondes>0||r.sessions>0)){var sc=scoreDe(j,e);st.className="st";st.textContent=(sc?sc+" pts · ":"")+duree(r.secondes)+" · "+r.sessions+" session"+(r.sessions>1?"s":"")+" · "+ilya(r.maj_le);}
-   else{st.className="st new";st.textContent="Pas encore commencé";}
-   a.appendChild(h3);a.appendChild(p);a.appendChild(st);g.appendChild(a);
-  });
-  cont.appendChild(g);
+ var g=null,ti=-1;
+ ordre(onglet).forEach(function(it){
+  if(it.genre==="titre"){ti++;g=null;var h=document.createElement("h2");h.textContent=it.titre;cont.appendChild(h);return;}
+  if(!g){g=document.createElement("div");g.className="grid";cont.appendChild(g);if(ti<0)ti=0;}
+  var c=couleurs[ti%4];
+  g.appendChild(it.genre==="jeu"?carteJeu(it.jeu,c):carteDoc(it.doc,c));
  });
+ $("barre").hidden=!tableau;$("b-orga").classList.toggle("on",orgaOn);
  var tot=0,n=0,der=null;
  Object.keys(lignes).forEach(function(k){var r=lignes[k];tot+=r.secondes||0;if(r.sessions>0)n++;if(!der||r.maj_le>der)der=r.maj_le;});
  $("s-temps").textContent=duree(tot);$("s-jeux").textContent=n+" / "+JEUX.length;
@@ -453,53 +520,53 @@ function dessinerCl(){
  if(l.length<=3){var li=document.createElement("li");li.className="note";li.textContent=l.length<3?"La place est libre sur le podium !":"";if(l.length<3)ol.appendChild(li);}
 }
 
-// ---------- Documents partagés ----------
-var docsCharges=false;
+// ---------- Documents et rangement ----------
 function taille(o){o=+o||0;if(o<1024*1024)return Math.max(1,Math.round(o/1024))+" ko";return(o/1048576).toFixed(1).replace(".",",")+" Mo";}
 function ext(nom){var m=/\.([a-z0-9]{1,5})$/i.exec(nom||"");return m?m[1].toUpperCase():"DOC";}
-function noteDocs(t){var ul=$("l-docs");ul.textContent="";var li=document.createElement("li");li.className="note";li.textContent=t;ul.appendChild(li);}
-async function chargerDocs(force){
- if(docsCharges&&!force)return;
- if(navigator.onLine===false){noteDocs("Les documents partagés s'affichent quand tu as du réseau.");return;}
- var r=await sb.rpc("liste_documents");
- if(r.error){noteDocs(/liste_documents|function|schema cache/i.test(r.error.message)?"Les documents ne sont pas encore activés (la mise à jour maj-2.sql doit être lancée dans Supabase).":"Liste indisponible pour le moment.");return;}
- docsCharges=true;
- var ul=$("l-docs");ul.textContent="";
- if(!r.data.length){noteDocs("Aucun document pour l'instant. Ajoute le premier !");return;}
- r.data.forEach(function(d){
-  var li=document.createElement("li");
-  var ic=document.createElement("span");ic.className="ico";ic.textContent=ext(d.chemin);
-  var t=document.createElement("div");t.className="txt";
-  var b=document.createElement("b");b.textContent=d.titre;
-  var i=document.createElement("span");i.textContent=(d.auteur_pseudo||"?")+" · "+taille(d.taille)+" · "+ilya(d.ajoute_le);
-  t.appendChild(b);t.appendChild(i);
-  var act=document.createElement("div");act.className="act";
-  var o=document.createElement("button");o.type="button";o.className="btn small";o.textContent="Ouvrir";
-  o.onclick=async function(){
-   var w=window.open("","_blank");
-   var u=await sb.storage.from("documents").createSignedUrl(d.chemin,3600);
-   if(u.error||!u.data){if(w)w.close();alert("Impossible d'ouvrir ce document : "+((u.error&&u.error.message)||""));return;}
-   if(w)w.location.href=u.data.signedUrl;else location.href=u.data.signedUrl;
-  };
-  act.appendChild(o);
-  if(d.a_moi||estAdmin){
-   var x=document.createElement("button");x.type="button";x.className="btn ghost small";x.textContent="Supprimer";
-   x.setAttribute("aria-label","Supprimer "+d.titre);
-   x.onclick=async function(){
-    if(!confirm("Supprimer « "+d.titre+" » pour tout le monde ?"))return;
-    await sb.storage.from("documents").remove([d.chemin]);
-    var z=await sb.from("documents").delete().eq("id",d.id);
-    msg("m-doc",z.error?"Erreur : "+z.error.message:"Document supprimé.",z.error?"ko":"ok");chargerDocs(true);
-   };
-   act.appendChild(x);
-  }
-  li.appendChild(ic);li.appendChild(t);li.appendChild(act);ul.appendChild(li);
- });
+function nomSur(n){return(n||"fichier").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9._-]+/g,"-").replace(/-+/g,"-").slice(-80);}
+async function chargerTableau(){
+ if(navigator.onLine===false)return;
+ var r=await sb.rpc("lire_tableau");
+ if(r.error){
+  if(/lire_tableau|function|schema cache/i.test(r.error.message||"")){tableau=null;ls.del("hub:tableau");if(estAdmin)msg("m-acces","Pour ranger les documents dans Cours et Jeux : lance le fichier maj-3.sql dans le SQL Editor de Supabase.","ko");}
+  return;
+ }
+ tableau=r.data||[];ls.set("hub:tableau",JSON.stringify(tableau));
+ if(!orgaOn)afficher();
 }
-function nomSur(n){return(n||"fichier").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Za-z0-9._-]+/g,"-").replace(/-+/g,"-").slice(-80);}
+async function enregistrerOrdre(o,liste){
+ var r=await sb.rpc("ranger",{p_onglet:o,p_ordre:liste.map(function(it){return{id:it.id,genre:it.genre,titre:it.genre==="titre"?it.titre:undefined};})});
+ if(r.error){msg("m-orga","Pas enregistré : "+r.error.message,"ko");return false;}
+ // mise à jour locale immédiate
+ var vus={};liste.forEach(function(it,i){vus[it.id]=1;
+  var row=(tableau||[]).filter(function(x){return x.id===it.id;})[0];
+  if(row){row.rang=i+1;row.onglet=o;}
+  else if(it.genre!=="doc")(tableau=tableau||[]).push({id:it.id,onglet:o,genre:it.genre,titre:it.genre==="titre"?it.titre:null,rang:i+1,ajoute_le:new Date().toISOString()});
+ });
+ ls.set("hub:tableau",JSON.stringify(tableau));
+ return true;
+}
+
+// Formulaire d'ajout
+function remplirRubriques(){
+ var o=$("i-doc-onglet").value,sel=$("i-doc-rub"),av=sel.value;sel.textContent="";
+ var titres=ordre(o).filter(function(it){return it.genre==="titre";});
+ titres.forEach(function(t){var op=document.createElement("option");op.value=t.id;op.textContent=t.titre;sel.appendChild(op);});
+ var fin=document.createElement("option");fin.value="";fin.textContent="Tout en bas";sel.appendChild(fin);
+ if(av&&[].some.call(sel.options,function(x){return x.value===av;}))sel.value=av;
+ else if(titres.length)sel.value=titres[titres.length-1].id;
+}
+$("b-ajout").onclick=function(){
+ if(orgaOn)finirOrga();
+ var p=$("ajout");p.hidden=!p.hidden;
+ if(!p.hidden){$("i-doc-onglet").value=onglet;remplirRubriques();msg("m-doc","");p.scrollIntoView({block:"nearest",behavior:"smooth"});}
+};
+$("b-doc-annuler").onclick=function(){$("ajout").hidden=true;$("f-doc").reset();};
+$("i-doc-onglet").onchange=remplirRubriques;
+$("i-doc-fichier").onchange=function(){var f=this.files[0];if(f&&!$("i-doc-titre").value.trim())$("i-doc-titre").value=f.name.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ").slice(0,120);};
 $("f-doc").addEventListener("submit",async function(ev){
  ev.preventDefault();
- var f=$("i-doc-fichier").files[0],titre=$("i-doc-titre").value.trim();
+ var f=$("i-doc-fichier").files[0],titre=$("i-doc-titre").value.trim(),o=$("i-doc-onglet").value,rub=$("i-doc-rub").value;
  if(!f){msg("m-doc","Choisis un fichier.","ko");return;}
  if(f.size>50*1024*1024){msg("m-doc","Fichier trop lourd (50 Mo maximum).","ko");return;}
  if(navigator.onLine===false){msg("m-doc","Pas de réseau : réessaie avec internet.","ko");return;}
@@ -507,12 +574,116 @@ $("f-doc").addEventListener("submit",async function(ev){
  var uid=ls.get("hub:uid"),chemin=uid+"/"+Date.now()+"-"+nomSur(f.name);
  $("b-doc").disabled=true;msg("m-doc","Envoi en cours…");
  var u=await sb.storage.from("documents").upload(chemin,f,{contentType:f.type||"application/octet-stream",upsert:false});
- if(u.error){$("b-doc").disabled=false;msg("m-doc",/bucket|not found/i.test(u.error.message)?"Les documents ne sont pas encore activés (maj-2.sql).":"Envoi impossible : "+u.error.message,"ko");return;}
- var r=await sb.from("documents").insert({titre:titre.slice(0,120),chemin:chemin,type:f.type||null,taille:f.size});
- $("b-doc").disabled=false;
- if(r.error){await sb.storage.from("documents").remove([chemin]);msg("m-doc","Erreur : "+r.error.message,"ko");return;}
- $("f-doc").reset();msg("m-doc","Document ajouté, merci !","ok");chargerDocs(true);
+ if(u.error){$("b-doc").disabled=false;msg("m-doc","Envoi impossible : "+u.error.message,"ko");return;}
+ var r=await sb.from("tableau").insert({onglet:o,genre:"doc",titre:titre.slice(0,120),chemin:chemin,type:f.type||null,taille:f.size}).select("id").single();
+ if(r.error){$("b-doc").disabled=false;await sb.storage.from("documents").remove([chemin]);msg("m-doc","Erreur : "+r.error.message,"ko");return;}
+ // place le document à la fin de la rubrique choisie
+ var liste=ordre(o),it={id:r.data.id,genre:"doc"},pos=liste.length;
+ if(rub){var k=liste.findIndex(function(x){return x.id===rub;});if(k>=0){pos=k+1;while(pos<liste.length&&liste[pos].genre!=="titre")pos++;}}
+ liste.splice(pos,0,it);
+ await enregistrerOrdre(o,liste);
+ $("b-doc").disabled=false;$("f-doc").reset();$("ajout").hidden=true;
+ if(o!==onglet){onglet=o;ls.set("hub:onglet",o);}
+ await chargerTableau();afficher();
+ alert("Document ajouté, merci !");
 });
+
+// Mode « Organiser » : glisser-déposer (souris et doigt) avec la poignée
+var orgaOn=false,triable=null,orgaListe=[];
+$("b-orga").onclick=function(){if(orgaOn)finirOrga();else ouvrirOrga();};
+function ouvrirOrga(){
+ if(navigator.onLine===false){alert("Il faut du réseau pour réorganiser.");return;}
+ $("ajout").hidden=true;orgaOn=true;$("orga").hidden=false;$("liste").hidden=true;msg("m-orga","");
+ $("b-orga").classList.add("on");$("b-orga").textContent="✓ Terminer";
+ dessinerOrga();
+}
+function finirOrga(){
+ orgaOn=false;$("orga").hidden=true;$("liste").hidden=false;
+ $("b-orga").classList.remove("on");$("b-orga").textContent="✎ Organiser";
+ if(triable){triable.destroy();triable=null;}
+ afficher();chargerTableau();
+}
+function mini(txt,lab,fn){var b=document.createElement("button");b.type="button";b.className="mini";b.textContent=txt;b.title=lab;b.setAttribute("aria-label",lab);b.onclick=fn;return b;}
+function dessinerOrga(){
+ orgaListe=ordre(onglet);
+ var ul=$("l-orga");ul.textContent="";
+ orgaListe.forEach(function(it,i){
+  var li=document.createElement("li");li.dataset.id=it.id;if(it.genre==="titre")li.className="titre";
+  var h=document.createElement("span");h.className="poig";h.textContent="⠿";h.setAttribute("aria-hidden","true");
+  var l=document.createElement("span");l.className="lib";
+  if(it.genre==="titre")l.textContent=it.titre;
+  else{l.textContent=it.genre==="jeu"?it.jeu.titre:it.titre;var sm=document.createElement("small");sm.textContent=it.genre==="jeu"?(estCours(it.jeu)?"Cours":"Jeu"):"Document "+ext(it.doc.chemin)+" · "+(it.doc.auteur_pseudo||"?");l.appendChild(sm);}
+  li.appendChild(h);li.appendChild(l);
+  li.appendChild(mini("↑","Monter",function(){deplacer(it.id,-1);}));
+  li.appendChild(mini("↓","Descendre",function(){deplacer(it.id,1);}));
+  if(it.genre==="titre"){
+   li.appendChild(mini("✎","Renommer le titre",function(){renommer(it);}));
+   li.appendChild(mini("✕","Supprimer le titre",function(){supprimerTitre(it);}));
+  }else if(it.genre==="doc"&&(it.doc.a_moi||estAdmin)){
+   li.appendChild(mini("✎","Renommer le document",function(){renommer(it);}));
+   li.appendChild(mini("⇄","Déplacer vers "+(onglet==="cours"?"Jeux":"Cours"),function(){changerOnglet(it);}));
+   li.appendChild(mini("✕","Supprimer le document",function(){supprimerDoc(it);}));
+  }
+  ul.appendChild(li);
+ });
+ if(triable){triable.destroy();triable=null;}
+ if(window.Sortable)triable=Sortable.create(ul,{handle:".poig",animation:150,ghostClass:"fantome",chosenClass:"choisi",delay:0,forceFallback:true,fallbackTolerance:3,scroll:true,bubbleScroll:true,onEnd:function(){
+  var ids=[].map.call(ul.children,function(li){return li.dataset.id;});
+  var par={};orgaListe.forEach(function(x){par[x.id]=x;});
+  orgaListe=ids.map(function(id){return par[id];});
+  sauverOrga();
+ }});
+}
+async function sauverOrga(){msg("m-orga","Enregistrement…");var ok=await enregistrerOrdre(onglet,orgaListe);if(ok)msg("m-orga","Enregistré ✓","ok");dessinerOrga();}
+function deplacer(id,d){
+ var i=orgaListe.findIndex(function(x){return x.id===id;}),j=i+d;
+ if(i<0||j<0||j>=orgaListe.length)return;
+ var t=orgaListe[i];orgaListe[i]=orgaListe[j];orgaListe[j]=t;sauverOrga();
+}
+$("b-titre").onclick=async function(){
+ var t=(prompt("Nom du nouveau titre :")||"").trim();if(!t)return;
+ var id="t:"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+ orgaListe.unshift({id:id,genre:"titre",titre:t.slice(0,120)});
+ await sauverOrga();
+ msg("m-orga","Titre ajouté en haut : glisse-le où tu veux.","ok");
+};
+async function renommer(it){
+ var t=(prompt(it.genre==="titre"?"Nouveau nom du titre :":"Nouveau nom du document :",it.titre)||"").trim();
+ if(!t||t===it.titre)return;t=t.slice(0,120);
+ var existe=(tableau||[]).some(function(x){return x.id===it.id;});
+ if(existe){
+  var r=await sb.from("tableau").update({titre:t}).eq("id",it.id);
+  if(r.error){msg("m-orga","Erreur : "+r.error.message,"ko");return;}
+  (tableau||[]).forEach(function(x){if(x.id===it.id)x.titre=t;});
+  if(it.doc)it.doc.titre=t;
+  ls.set("hub:tableau",JSON.stringify(tableau));dessinerOrga();msg("m-orga","Renommé ✓","ok");
+ }else{it.titre=t;await sauverOrga();}
+}
+async function supprimerTitre(it){
+ if(!confirm("Supprimer le titre « "+it.titre+" » ? Ce qui est en dessous reste en place."))return;
+ orgaListe=orgaListe.filter(function(x){return x.id!==it.id;});
+ if((tableau||[]).some(function(x){return x.id===it.id;})){
+  var r=await sb.from("tableau").delete().eq("id",it.id);
+  if(r.error){msg("m-orga","Erreur : "+r.error.message,"ko");return;}
+  tableau=tableau.filter(function(x){return x.id!==it.id;});
+ }
+ await sauverOrga();
+}
+async function supprimerDoc(it){
+ if(!confirm("Supprimer « "+it.titre+" » pour tout le monde ?"))return;
+ await sb.storage.from("documents").remove([it.doc.chemin]);
+ var r=await sb.from("tableau").delete().eq("id",it.id);
+ if(r.error){msg("m-orga","Erreur : "+r.error.message,"ko");return;}
+ tableau=tableau.filter(function(x){return x.id!==it.id;});ls.set("hub:tableau",JSON.stringify(tableau));
+ orgaListe=orgaListe.filter(function(x){return x.id!==it.id;});dessinerOrga();msg("m-orga","Document supprimé.","ok");
+}
+async function changerOnglet(it){
+ var autre=onglet==="cours"?"jeux":"cours";
+ var l=ordre(autre).filter(function(x){return x.id!==it.id;});l.push({id:it.id,genre:"doc"});
+ if(!(await enregistrerOrdre(autre,l)))return;
+ orgaListe=orgaListe.filter(function(x){return x.id!==it.id;});
+ await sauverOrga();msg("m-orga","Déplacé tout en bas de l'onglet "+(autre==="cours"?"Cours":"Jeux")+".","ok");
+}
 
 // Met à jour le score enregistré (pour le classement) à partir de la progression
 function majScores(rows){
@@ -578,10 +749,11 @@ async function demarrer(){
  try{sessionStorage.setItem("hub:ok","1");}catch(e){}
  if(jeuDemande){var j=JEUX.filter(function(x){return x.id===jeuDemande;})[0];if(j){location.replace(j.fichier);return;}}
  if(location.hash)history.replaceState(null,"",location.pathname);
+ tableau=lireJSON("hub:tableau");
  montrer("ecran-jeux");afficher();
  if(hors){noteCl("Le classement s'affiche quand tu as du réseau.");$("c-seg").hidden=true;}
  else classement();
- if(onglet==="docs")chargerDocs();
+ if(!hors)chargerTableau();
  if(droits.admin&&!hors&&s){$("admin").hidden=false;moiMail=s.user.email.toLowerCase();chargerAcces();}
 }
 addEventListener("online",function(){if(!$("ecran-jeux").hidden&&!$("horsligne").hidden){location.reload();}});
