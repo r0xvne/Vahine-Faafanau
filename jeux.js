@@ -28,6 +28,11 @@ window.JEUX = [
     desc: "Le grand jeu de révision : questions, cartes et défis sur tous les cours.",
     fichier: "jeu-revisions-maieutique.html",
     score: function (e) { var s = _lire(e, "maieutique-jeux-v1") || {}; return _compte(s.it, function (r) { return r && r.l === 1; }) + _somme(s.best); }, cles: ["maieutique-jeux-v1"] },
+  { id: "rcf-aida", titre: "Jeux RCF – Aïda", theme: "Grossesse et accouchement",
+    desc: "Neuf jeux sur l'interprétation physiologique du RCF : quiz, cartes, vrai/faux, chiffres, tri, cas cliniques et 12 tracés à lire.",
+    fichier: "jeu-rcf-aida.html",
+    score: function (e) { var s = _lire(e, "rcf-revisions-v1") || {}, n = _compte(s.known, function (v) { return v === true; });
+      for (var k in s) if (/^(best_|tr_)/.test(k)) n += Math.round((+s[k] || 0) / 10); return n; }, cles: ["rcf-revisions-v1"] },
   { id: "rcf", titre: "Lecture de RCF", theme: "Grossesse et accouchement",
     desc: "Dix tracés simulés à analyser critère par critère, avec correction CNGOF.",
     fichier: "jeu-rcf.html",

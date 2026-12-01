@@ -1,0 +1,1003 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-180.png">
+<meta name="theme-color" content="#b0164f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fa'afānau">
+<script src="config.js"></script>
+<script src="supabase.js"></script>
+<script src="jeux.js"></script>
+<script src="sync.js" data-jeu="rcf-aida"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeux RCF – Aïda</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout : papier de cardiotocographe (grille 1 cm/min), une colonne de jeu centrée, menu en tuiles */
+:root{
+  --paper:#f6f8f5; --grid:#dfe8df; --grid-strong:#c7d6c8;
+  --ink:#16221c; --muted:#5b6b62; --card:#ffffff; --line:#d5ded7;
+  --trace:#c2185b; --trace-soft:#fbe3ee; --toco:#2b6cb0; --toco-soft:#e3eefa;
+  --ok:#1f7a4d; --ok-soft:#dff3e8; --bad:#b3261e; --bad-soft:#fbe4e2; --warn:#a15c00; --warn-soft:#fdf0dc;
+  --f-display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body:"Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#0f1613; --grid:#18241e; --grid-strong:#22332a;
+  --ink:#e6eee9; --muted:#9aaba1; --card:#16201b; --line:#2a3a31;
+  --trace:#ff5c9a; --trace-soft:#3a1626; --toco:#6aa8ec; --toco-soft:#132638;
+  --ok:#4cc38a; --ok-soft:#10301f; --bad:#ff7a70; --bad-soft:#3a1714; --warn:#f0b35a; --warn-soft:#33240c;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#0f1613; --grid:#18241e; --grid-strong:#22332a;
+  --ink:#e6eee9; --muted:#9aaba1; --card:#16201b; --line:#2a3a31;
+  --trace:#ff5c9a; --trace-soft:#3a1626; --toco:#6aa8ec; --toco-soft:#132638;
+  --ok:#4cc38a; --ok-soft:#10301f; --bad:#ff7a70; --bad-soft:#3a1714; --warn:#f0b35a; --warn-soft:#33240c;
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.55;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px),
+  linear-gradient(var(--grid-strong) 1px,transparent 1px),linear-gradient(90deg,var(--grid-strong) 1px,transparent 1px);
+  background-size:20px 20px,20px 20px,200px 200px,200px 200px;}
+.wrap{max-width:860px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 60px}
+body{margin:0}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;line-height:1.15;margin:0}
+h1{font-size:clamp(2rem,6vw,3.2rem);font-weight:800;letter-spacing:-.02em}
+h2{font-size:1.6rem;font-weight:700}
+h3{font-size:1.15rem;font-weight:700}
+p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--toco);outline-offset:2px}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+
+/* En-tête */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.home-link{font-family:var(--f-display);font-weight:800;font-size:1.1rem;text-decoration:none;color:var(--ink);display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--trace);box-shadow:0 0 0 4px var(--trace-soft)}
+.hero{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.hero-txt{padding:22px 22px 8px;display:grid;gap:10px}
+.eyebrow{font-family:var(--f-mono);font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--trace)}
+.hero p{color:var(--muted);max-width:62ch}
+canvas#ctg{display:block;width:100%;height:120px}
+.stats{display:flex;gap:18px;flex-wrap:wrap;padding:0 22px 18px;font-size:.9rem;color:var(--muted)}
+.stats b{color:var(--ink);font-family:var(--f-mono)}
+
+/* Tuiles des jeux */
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin-top:22px}
+.tile{display:grid;gap:6px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;text-decoration:none;color:var(--ink);transition:transform .15s,border-color .15s}
+.tile:hover{transform:translateY(-2px);border-color:var(--trace)}
+.tile .ico{font-family:var(--f-mono);font-weight:700;font-size:.8rem;color:var(--trace);background:var(--trace-soft);border-radius:6px;padding:2px 8px;justify-self:start}
+.tile p{color:var(--muted);font-size:.92rem}
+.tile .best{font-size:.8rem;color:var(--muted);font-family:var(--f-mono)}
+.section-title{margin-top:30px;display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.chap-list{display:grid;gap:8px;margin-top:12px}
+.chap{display:flex;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:.92rem}
+.chap span:last-child{color:var(--muted);font-family:var(--f-mono);white-space:nowrap}
+
+/* Zone de jeu */
+.game-head{margin-top:18px;display:grid;gap:8px}
+.game-head p{color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;font-size:.85rem}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.panel{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;display:grid;gap:14px}
+.meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.85rem;color:var(--muted);font-family:var(--f-mono)}
+.bar{height:6px;background:var(--grid);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--trace);transition:width .3s}
+.q{font-size:1.15rem;font-weight:600;line-height:1.4}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;border:1.5px solid var(--line);background:var(--paper);border-radius:10px;padding:12px 14px;line-height:1.4}
+.opt:hover:not(:disabled){border-color:var(--toco)}
+.opt.ok{border-color:var(--ok);background:var(--ok-soft)}
+.opt.bad{border-color:var(--bad);background:var(--bad-soft)}
+.opt:disabled{cursor:default}
+.exp{border-left:4px solid var(--toco);background:var(--toco-soft);padding:10px 14px;border-radius:0 8px 8px 0;font-size:.95rem}
+.exp.ok{border-color:var(--ok);background:var(--ok-soft)}
+.exp.bad{border-color:var(--bad);background:var(--bad-soft)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{border:none;background:var(--ink);color:var(--paper);border-radius:10px;padding:11px 18px;font-weight:600}
+.btn.alt{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn.good{background:var(--ok);color:#fff}
+.btn.badb{background:var(--bad);color:#fff}
+.result{text-align:center;display:grid;gap:10px;justify-items:center;padding:10px 0}
+.big{font-family:var(--f-display);font-weight:800;font-size:3rem;color:var(--trace)}
+.tag{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+
+/* Cartes mémoire */
+.flash{perspective:1200px;min-height:260px;cursor:pointer}
+.flash-in{position:relative;min-height:260px;transition:transform .5s;transform-style:preserve-3d}
+.flash.on .flash-in{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;border-radius:12px;border:1.5px solid var(--line);padding:22px;display:grid;align-content:center;gap:10px;background:var(--paper);overflow:auto}
+.face.back{transform:rotateY(180deg);background:var(--card);border-color:var(--trace)}
+.face .term{font-family:var(--f-display);font-weight:700;font-size:1.6rem;text-align:center}
+.face .def{font-size:1rem}
+@media (prefers-reduced-motion: reduce){.flash-in{transition:none}.tile{transition:none}}
+
+/* Paires */
+.mem{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mem .col{display:grid;gap:8px;align-content:start}
+.mcard{border:1.5px solid var(--line);background:var(--paper);border-radius:10px;padding:10px 12px;text-align:left;font-size:.9rem;line-height:1.35;min-height:52px}
+.mcard.term{font-weight:600;font-family:var(--f-display)}
+.mcard.sel{border-color:var(--toco);background:var(--toco-soft)}
+.mcard.done{border-color:var(--ok);background:var(--ok-soft);opacity:.6;cursor:default}
+.mcard.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+
+/* Vrai/faux */
+.vf-card{font-size:1.2rem;font-weight:600;line-height:1.45;padding:18px;border-radius:12px;background:var(--paper);border:1.5px solid var(--line);min-height:120px;display:grid;align-items:center}
+.vf-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vf-btns .btn{padding:16px;font-size:1.1rem}
+.timer{font-family:var(--f-mono);font-weight:700;color:var(--trace)}
+
+/* Chiffres */
+.inp{font:inherit;font-family:var(--f-mono);font-size:1.1rem;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);border-radius:10px;padding:11px 14px;width:100%;max-width:320px}
+
+/* Tri */
+.tri-item{font-size:1.15rem;font-weight:600;text-align:center;padding:22px 16px;border-radius:12px;background:var(--paper);border:1.5px dashed var(--grid-strong)}
+.bins{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.bin{border:1.5px solid var(--line);background:var(--card);border-radius:10px;padding:12px;font-weight:600}
+.bin:hover:not(:disabled){border-color:var(--toco)}
+.bin.ok{border-color:var(--ok);background:var(--ok-soft)}
+.bin.bad{border-color:var(--bad);background:var(--bad-soft)}
+
+/* Ordre */
+.seq{display:grid;gap:8px}
+.seq-item{display:flex;gap:10px;align-items:flex-start;text-align:left;border:1.5px solid var(--line);background:var(--paper);border-radius:10px;padding:10px 12px;line-height:1.35}
+.seq-item .n{font-family:var(--f-mono);font-weight:700;color:var(--trace);min-width:1.6em}
+.seq-item.ok{border-color:var(--ok);background:var(--ok-soft)}
+.seq-item.bad{border-color:var(--bad);background:var(--bad-soft)}
+.pool .seq-item:hover{border-color:var(--toco)}
+.lbl{font-size:.8rem;color:var(--muted);font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.06em}
+
+/* Cas */
+.case-ctx{background:var(--warn-soft);border-left:4px solid var(--warn);padding:12px 14px;border-radius:0 8px 8px 0}
+.case-list{display:grid;gap:10px}
+.case-btn{text-align:left;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:14px;display:grid;gap:4px}
+.case-btn:hover{border-color:var(--trace)}
+.case-btn span{color:var(--muted);font-size:.9rem}
+
+/* Tracés */
+.ctg-box{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);-webkit-overflow-scrolling:touch}
+.ctg-box canvas{display:block}
+.legend{font-size:.8rem;color:var(--muted);display:flex;gap:6px 14px;flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.crit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
+.crit{border:1.5px solid var(--line);border-radius:12px;padding:14px;background:var(--card);display:grid;gap:6px;align-content:start}
+.crit.wide{grid-column:1/-1}
+.crit.ok{background:var(--ok-soft);border-color:var(--ok)}
+.crit.bad{background:var(--bad-soft);border-color:var(--bad)}
+.crit .sub,.sub{color:var(--muted);font-size:.85rem}
+.crit-o{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.crit-o.col{flex-direction:column}
+.co{border:1.5px solid var(--line);background:var(--paper);border-radius:999px;padding:8px 14px;font-size:.92rem;text-align:left;line-height:1.3}
+.crit-o.col .co{border-radius:10px}
+.co.on{border:2.5px solid var(--trace);font-weight:700;background:var(--trace-soft)}
+.co.right{box-shadow:inset 0 0 0 2px var(--ok)}
+.co:disabled{cursor:default}
+.fb{font-size:.92rem}.fb .j{color:var(--ok)}.fb .f{color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:default}
+.sumbox{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:4px}
+.foot{margin-top:40px;color:var(--muted);font-size:.82rem}
+@media (max-width:520px){.mem{gap:6px}.mcard{font-size:.82rem;padding:8px}.panel{padding:16px}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="top">
+    <a class="home-link" href="#accueil"><span class="dot"></span>Jeux RCF – Aïda</a>
+    <span class="tag">Interprétation physiologique · Pr Perrotin</span>
+  </div>
+  <main id="app"></main>
+  <p class="foot">Contenu tiré du séminaire « Interprétation physiologique du RCF » (transcrit RCF 1-3) et des diaporamas « RCF : bases physiologiques » et « Physiologie de l'hypoxie pendant le travail ». Ta progression est enregistrée sur ton compte.</p>
+</div>
+
+<script>
+/* ================= DONNÉES ================= */
+const CH = {
+  intro:"Objectifs et approches",
+  physio:"Bases physiologiques",
+  hypox:"Types d'hypoxie",
+  param:"Rythme de base, variabilité, accélérations, contractions",
+  ral:"Ralentissements",
+  classif:"Classifications et conduite à tenir",
+  situ:"Situations particulières"
+};
+
+/* Cartes mémoire : terme -> définition (short = version courte pour les paires) */
+const CARDS = [
+ {ch:"intro",t:"Objectif de l'analyse du RCF",d:"Dépister le manque d'oxygène (hypoxie) du fœtus pendant le travail. À travers la fréquence cardiaque, on surveille surtout le cerveau (système nerveux autonome), plus que le cœur.",s:"Dépister l'hypoxie fœtale"},
+ {ch:"intro",t:"Bénéfice prouvé du RCF continu",d:"Divise par 2 les convulsions néonatales. Aucun effet sur la paralysie cérébrale ni la mortalité périnatale. Augmente césariennes et extractions instrumentales (Cochrane 2017).",s:"Convulsions néonatales ÷ 2"},
+ {ch:"intro",t:"Approche par classification",d:"À un instant T, on reconnaît une forme du tracé et on la classe dans une catégorie de risque d'acidose (CNGOF 2007 en 5 niveaux, FIGO 2015 en 3). Pas de vision de l'évolution.",s:"Catégorie de risque à un instant T"},
+ {ch:"intro",t:"Approche physiologique",d:"On part du tracé d'admission et on suit son évolution : quel stress subit le fœtus, et est-ce qu'il compense ? Repose sur l'expérimentation animale (brebis, Westgate 2007).",s:"Quel stress ? Le fœtus compense-t-il ?"},
+ {ch:"intro",t:"Vitesse de déroulement du papier",d:"1 cm par minute. Entre deux grosses graduations : 10 minutes. Chaque graduation intermédiaire : 1 minute.",s:"1 cm/min"},
+ {ch:"physio",t:"PO2 fœtale",d:"20 à 30 mmHg, contre 80 à 90 mmHg chez l'adulte. Le fœtus est « en bout de chaîne ».",s:"20-30 mmHg"},
+ {ch:"physio",t:"Deux mécanismes qui font baisser la PO2 pendant le travail",d:"1) La contraction utérine, qui interrompt l'arrivée de sang dans la chambre intervilleuse. 2) La compression du cordon (membre, épaule, élongation à la descente).",s:"Contraction + compression du cordon"},
+ {ch:"physio",t:"Image du plongeur en apnée",d:"La contraction est la plongée ; l'intervalle entre deux contractions est le temps passé en surface pour se réoxygéner. C'est l'intervalle qui détermine la récupération.",s:"Contraction = apnée, intervalle = surface"},
+ {ch:"physio",t:"Organes nobles",d:"Cerveau, cœur et surrénales (qui produisent les catécholamines nécessaires à la redistribution). Ils sont vasodilatés, la périphérie est vasoconstrictée.",s:"Cerveau, cœur, surrénales"},
+ {ch:"physio",t:"Organe privilégié en dernier recours",d:"Le cœur. « Il n'y a pas de vie sans cœur. » Quand le cœur se protège, le fœtus a peut-être déjà commencé à sacrifier le cerveau.",s:"Le cœur"},
+ {ch:"physio",t:"Pourquoi ralentir protège le cœur",d:"Le myocarde n'est perfusé par les coronaires que pendant la diastole. Ralentir allonge la diastole (plus d'apport en O2) et diminue le travail cardiaque (moins de consommation).",s:"Diastole allongée = coronaires perfusées"},
+ {ch:"physio",t:"Glycolyse aérobie",d:"En présence d'O2 : 38 ATP par glucose. Produits finaux : CO2 + H2O, éliminés sans déséquilibre.",s:"38 ATP, CO2 + H2O"},
+ {ch:"physio",t:"Glycolyse anaérobie",d:"Sans O2 : 2 ATP par glucose. Produit des lactates (acide lactique) qui font baisser le pH. Les cellules finissent en panne d'énergie.",s:"2 ATP + lactates"},
+ {ch:"physio",t:"Réponse réflexe à l'hypoxie",d:"En quelques secondes : chémorécepteurs périphériques, décharge vagale. Sur le RCF : ralentissements rythmés par les contractions.",s:"Secondes : ralentissements"},
+ {ch:"physio",t:"Réponse neurohormonale à l'hypoxie",d:"En quelques minutes à 1 heure : catécholamines de la médullosurrénale. Sur le RCF : ligne de base qui monte, accélérations qui disparaissent, variabilité conservée.",s:"Minutes : ligne de base qui monte"},
+ {ch:"physio",t:"Réponse métabolique à l'hypoxie",d:"En plusieurs dizaines de minutes : glycolyse anaérobie, lactates. Sur le RCF : rien de spécifique ou baisse de la variabilité.",s:"Dizaines de minutes : variabilité qui baisse"},
+ {ch:"physio",t:"Stepwise to death",d:"Décompensation terminale du cœur : bradycardie d'évolution progressive (« descente par paliers vers la mort »), pas un arrêt brutal.",s:"Bradycardie terminale progressive"},
+ {ch:"param",t:"Rythme de base",d:"Fréquence moyenne hors accélérations et ralentissements, mesurée sur des segments de 10 minutes. Normal : 110-160 bpm (FIGO : 110-150). Dépend du terme : il baisse avec la maturation du parasympathique.",s:"Moyenne sur 10 min, 110-160 bpm"},
+ {ch:"param",t:"Tachycardie",d:"Rythme de base > 160 bpm pendant 10 minutes ou plus. Causes : fièvre/infection, hypoxie compensée, déshydratation maternelle, sympathomimétiques, parasympatholytiques, arythmie.",s:"> 160 bpm ≥ 10 min"},
+ {ch:"param",t:"Bradycardie",d:"Rythme de base < 110 bpm pendant 10 minutes ou plus. Causes : maturation parasympathique, rythme maternel enregistré, hypothermie maternelle, bêtabloquants, arythmie (bloc).",s:"< 110 bpm ≥ 10 min"},
+ {ch:"param",t:"Élévation significative du rythme de base",d:"10 à 15 % (environ 10 à 15 bpm) par rapport à la fréquence propre du fœtus, même sans dépasser 160.",s:"+10 à 15 %"},
+ {ch:"param",t:"Fausse tachycardie",d:"Accélérations très rapprochées (hypervigilance fœtale, souvent post-prandiale) qui simulent une tachycardie avec ralentissements. Trancher avec le tracé antérieur, le contexte et les mouvements actifs.",s:"Accélérations successives"},
+ {ch:"param",t:"Ligne de base instable",d:"Le fœtus n'arrive pas à garder une fréquence stable, ou remonte très lentement après chaque ralentissement : manque d'énergie de son système nerveux autonome / du myocarde.",s:"Énergie insuffisante du SNA"},
+ {ch:"param",t:"Variabilité",d:"Amplitude des oscillations rapides autour de la ligne de base, mesurée sur des segments de 1 cm (1 min) hors accélérations et ralentissements. Témoin du fonctionnement du système nerveux autonome, donc du cerveau.",s:"Oscillations sur 1 min, reflet du SNA"},
+ {ch:"param",t:"Variabilité normale",d:"5 à 25 bpm dans le cours (la classification CNGOF retient 6 à 25 bpm pour un tracé normal).",s:"5-25 bpm"},
+ {ch:"param",t:"Variabilité réduite",d:"< 5 bpm pendant plus de 50 minutes, ou pendant plus de 3 minutes dans un ralentissement.",s:"< 5 bpm > 50 min"},
+ {ch:"param",t:"Zigzag",d:"Variabilité > 25 bpm pendant plus de 1 min 30. Hyperexcitation du SNA : hypoxie d'installation rapide (efforts expulsifs) ou inflammation cérébrale. Quand c'est prolongé, on parle de tracé saltatoire (> 30 min).",s:"> 25 bpm > 1 min 30"},
+ {ch:"param",t:"Mécanisme du zigzag en hypoxie rapide",d:"Messages contraires : le cerveau réclame une accélération (plus de débit), le cœur réclame un ralentissement (plus de diastole). Le SNA est « irrité ».",s:"Cerveau qui accélère vs cœur qui freine"},
+ {ch:"param",t:"Tracé sinusoïdal",d:"Ondulation lisse, régulière, symétrique autour de la ligne de base, amplitude 5-15 bpm, pendant > 30 min, sans variabilité normale ni accélérations. Ce sont des cycles, pas de la variabilité. Penser d'abord à l'anémie fœtale.",s:"Ondulation régulière > 30 min"},
+ {ch:"param",t:"Tracé pseudo-sinusoïdal",d:"Ondulations plus pointues et irrégulières, « en dents de requin ». Oriente vers l'infection/inflammation ou l'anémie.",s:"Dents de requin"},
+ {ch:"param",t:"Cycling",d:"Alternance de phases de variabilité basse (sommeil, jusqu'à 50 min à terme) et normale (veille), surtout dès 32-34 SA. Très rassurant (forte valeur prédictive négative d'hypoxie). Absent de la CNGOF. Son absence à l'admission est une alerte.",s:"Alternance veille/sommeil, rassurant"},
+ {ch:"param",t:"Durée maximale d'une phase de sommeil fœtal",d:"Environ 50 minutes à terme (elles s'allongent avec le terme). Au bout d'une heure, il faut avoir statué.",s:"50 min"},
+ {ch:"param",t:"Accélération",d:"Augmentation > 15 bpm pendant > 15 s (avant 32 SA : 10 bpm et 10 s). Au moins 2 en 60 min. Reflète le système nerveux somatique (activité motrice). Première chose à disparaître en cas d'hypoxie.",s:"> 15 bpm, > 15 s"},
+ {ch:"param",t:"Absence isolée d'accélérations",d:"Signification incertaine si les autres paramètres sont normaux : à noter au dossier sans surinterpréter. Causes : prématurité, sommeil, hypoxie chronique, AVC fœtal, infection, médicaments (péthidine, corticoïdes).",s:"Signification incertaine"},
+ {ch:"param",t:"Temps de repos entre contractions",d:"Au moins 90 secondes en travail spontané, au moins 135 secondes en travail induit (ocytocine, prostaglandines).",s:"90 s spontané / 135 s induit"},
+ {ch:"param",t:"Tachysystolie / hypercinésie",d:"Contractions trop fréquentes : le fœtus n'a pas le temps de se réoxygéner, la PCO2 s'accumule et le pH baisse. L'activité utérine est un déterminant modifiable.",s:"Pas le temps de se réoxygéner"},
+ {ch:"ral",t:"Ralentissement précoce",d:"Uniforme, synchrone de la contraction (nadir au sommet de la contraction), peu profond (15-20 bpm). Mécanorécepteurs : compression de la tête, réflexe qui évite l'hypertension intracrânienne. Pas de manque d'O2. Rare (1-2 %). Ancien « DIP 1 ».",s:"Synchrone, tête comprimée"},
+ {ch:"ral",t:"Ralentissement tardif",d:"Uniforme, décalé (début ~20 s après la contraction, nadir après l'acmé), peu profond (10-15 bpm), descente et remontée progressives (~30 s). Chémorécepteurs : manque d'O2, protection du myocarde. Signal d'alerte sévère. Ancien « DIP 2 ».",s:"Décalé, chémorécepteurs"},
+ {ch:"ral",t:"Ralentissement variable",d:"Chute et remontée abruptes (< 30 s), « un mur qui tombe et un mur qui remonte », forme en V, U ou W variable d'une contraction à l'autre. Barorécepteurs : compression du cordon, crise hypertensive. Les plus fréquents.",s:"Abrupt, barorécepteurs, cordon"},
+ {ch:"ral",t:"Variable non compliqué (typique)",d:"Durée < 60 s et profondeur < 60 bpm, épaules présentes, chute et remontée abruptes, variabilité conservée. Barorécepteurs seuls, pas d'effet sur la PO2.",s:"< 60 s et < 60 bpm"},
+ {ch:"ral",t:"Variable compliqué (atypique)",d:"Durée > 60 s et/ou profondeur > 60 bpm, perte des épaules, remontée lente, overshoot, perte de variabilité dans le ralentissement. Baro + chémorécepteurs : la PO2 baisse.",s:"> 60 s, remontée lente, overshoot"},
+ {ch:"ral",t:"Épaules d'un ralentissement variable",d:"Petits pics avant et après le ralentissement : la veine ombilicale, comprimée en premier, réduit le retour veineux et le cœur accélère ; l'inverse se produit au relâchement.",s:"Compression de la veine en premier"},
+ {ch:"ral",t:"Overshoot",d:"Petite accélération temporaire après un ralentissement, compensatrice du manque d'O2. Ce n'est pas une vraie accélération (pas somatique). Signe la participation des chémorécepteurs.",s:"Accélération compensatrice post-ralentissement"},
+ {ch:"ral",t:"Ralentissement prolongé",d:"Ralentissement de plus de 3 minutes (et moins de 10, sinon bradycardie). Un ralentissement < 80 bpm pendant plus de 5 minutes a la même valeur. FIGO : < 100 bpm > 3 min. Signe de l'hypoxie aiguë.",s:"> 3 min (< 10 min)"},
+ {ch:"ral",t:"Part du débit cardiaque dirigée vers le placenta",d:"30 à 40 %. Comprimer les artères ombilicales revient à fermer l'aorte : crise hypertensive immédiate.",s:"30-40 %"},
+ {ch:"ral",t:"« Mettre une pièce sur les ralentissements »",d:"Pour juger un fœtus qui fait des ralentissements variables, on regarde entre eux : la ligne de base monte-t-elle (compensation) ? la variabilité baisse-t-elle (décompensation) ?",s:"Regarder entre les ralentissements"},
+ {ch:"hypox",t:"Hypoxie aiguë",d:"Ralentissement prolongé > 3 min, ou < 80 bpm > 5 min. 3 accidents (HRP, procidence, rupture utérine) et 2 causes iatrogènes (hypotension maternelle, hyperstimulation). pH : -0,01/min (0,1 en 10 min). Règle des 3-6-9.",s:"Ralentissement prolongé, -0,01 pH/min"},
+ {ch:"hypox",t:"Hypoxie subaiguë",d:"Le fœtus passe plus de temps dans les ralentissements que sur sa ligne de base : < 60 s sur la ligne de base, > 90 s dans le ralentissement (aspect en créneaux). Hyperstimulation, efforts expulsifs. pH : -0,1 en 20-30 min.",s:"< 60 s ligne de base, > 90 s ralenti"},
+ {ch:"hypox",t:"Hypoxie évolutive compensée",d:"Ralentissements qui s'aggravent, ligne de base qui monte (catécholamines), variabilité conservée. Pas d'indication à faire naître immédiatement : mesures correctrices et surveillance rapprochée 30-60 min.",s:"Ligne de base ↑, variabilité OK"},
+ {ch:"hypox",t:"Hypoxie évolutive décompensée",d:"Perte de la variabilité : le cerveau ne reçoit plus assez d'énergie. Naissance rapide.",s:"Perte de variabilité"},
+ {ch:"hypox",t:"Hypoxie chronique",d:"Préexiste au travail (insuffisance placentaire, RCIU, post-terme). Rythme de base en limite haute pour le terme, variabilité réduite et/ou absence de cycling, pas d'accélérations, ralentissements peu profonds (souvent tardifs). À reconnaître dès l'admission.",s:"Préexistante, pas de cycling"},
+ {ch:"hypox",t:"Règle des 3-6-9",d:"0-3 min : diagnostic, à 3 min on prévient l'équipe. 3-6 min : recherche des 5 causes (TV, TA, activité utérine/tocolyse). 6-9 min : récupération ? sinon code rouge. 9-12 min : transfert au bloc. Extraction dans les 15 min du code rouge.",s:"3 alerte, 6 causes, 9 code rouge"},
+ {ch:"hypox",t:"Récupération d'un ralentissement prolongé",d:"Si le tracé était normal avant et que la variabilité est conservée dans les 3 premières minutes (HRP, procidence et rupture écartées) : récupération dans 90 % des cas à 6 min et 95 % à 9 min.",s:"90 % à 6 min, 95 % à 9 min"},
+ {ch:"hypox",t:"Efforts expulsifs en hypoxie subaiguë",d:"On peut arrêter de pousser. 30 min d'efforts en hypoxie subaiguë font perdre autant de pH qu'un ralentissement prolongé de 10 min (7,25 → 7,15 en 30 min, 7,05 en 1 h).",s:"30 min de poussées = 0,1 de pH"},
+ {ch:"hypox",t:"Checklist du tracé d'admission",d:"Ligne de base > 10 % au-dessus du tracé antérieur ou de l'attendu pour le terme ? Au moins 90 s entre contractions ? Cycling présent ? Variabilité normale ? Signes d'hypoxie ?",s:"Comme le pilote avant décollage"},
+ {ch:"classif",t:"Réanimation intra-utérine",d:"Arrêt/diminution de l'ocytocine, arrêt des efforts expulsifs, éviter le décubitus dorsal, réhydratation IV, correction d'une hypotension, tocolyse d'urgence (dérivés nitrés, atosiban).",s:"Arrêt ocytocine, tocolyse, position"},
+ {ch:"classif",t:"Code rouge",d:"Urgence vitale : extraction dans les 15 minutes suivant le déclenchement du code rouge, au besoin sous anesthésie générale.",s:"Extraction en 15 min"},
+ {ch:"classif",t:"Les trois questions de l'approche physiologique",d:"1) Y a-t-il un stress (hypoxique ou non, dont l'infection) ? 2) De quel type (aigu, subaigu, évolutif, chronique) ? 3) Le fœtus compense-t-il (stabilité ligne de base + variabilité entre ralentissements) ?",s:"Stress ? Type ? Compense ?"},
+ {ch:"classif",t:"CNGOF : normal",d:"Rythme de base 110-160, variabilité 6-25 bpm, accélérations présentes, pas de ralentissement.",s:"110-160, 6-25, pas de ralentis"},
+ {ch:"classif",t:"CNGOF : quasi normal",d:"Faible risque d'acidose. RdB 160-180 ou 100-110 ; variabilité 3-5 bpm < 40 min ; précoces ; variables < 60 s et < 60 bpm ; prolongé isolé < 3 min. Plusieurs critères associés → intermédiaire.",s:"Faible risque d'acidose"},
+ {ch:"classif",t:"CNGOF : intermédiaire",d:"Risque d'acidose. RdB > 180 isolé ou 90-100 ; variabilité 3-5 > 40 min ou > 25 bpm ; tardifs non répétés ; variables < 60 s et ≥ 60 bpm ; prolongé > 3 min. Plusieurs critères associés → pathologique.",s:"Risque d'acidose"},
+ {ch:"classif",t:"CNGOF : pathologique",d:"Risque important d'acidose. RdB > 180 associé à un autre critère ou < 90 ; variabilité 3-5 > 60 min ou sinusoïdal ; tardifs répétés ; variables > 60 s ou sévères ; prolongés > 3 min répétés.",s:"Risque important d'acidose"},
+ {ch:"classif",t:"CNGOF : préterminal",d:"Risque majeur d'acidose : absence totale de variabilité (< 3 bpm) et de réactivité, avec ou sans ralentissements ou bradycardie.",s:"Variabilité < 3 bpm, aréactif"},
+ {ch:"classif",t:"FIGO 2015",d:"3 catégories : normal, suspect (« suspicious »), pathologique. Utilisée à l'international. La catégorie suspect devient souvent un fourre-tout.",s:"Normal / suspect / pathologique"},
+ {ch:"classif",t:"pH au scalp",d:"Mesure directe du pH, mais valeur à un instant T seulement, prend du temps, risques (hémorragie, infection, nécrose du scalp).",s:"Instantané, invasif"},
+ {ch:"classif",t:"STAN",d:"Analyse de l'ECG fœtal : détecte l'hypoxie myocardique. Coûteux, bénéfice non démontré dans plusieurs études. Inutile en cas d'infection.",s:"ECG fœtal"},
+ {ch:"classif",t:"Stimulation digitale du scalp",d:"Proposée par la société américaine pour remplacer le pH au scalp. Une réponse (accélération, variabilité accrue) signe une oxygénation correcte ; l'absence de réponse oriente vers une acidose.",s:"Réponse = bien oxygéné"},
+ {ch:"situ",t:"Signes RCF d'infection intra-amniotique",d:"Élévation de la ligne de base > 10 %, zigzags, tracé pseudo-sinusoïdal, absence de cycling, baisse progressive de variabilité. Surtout après rupture des membranes. Fièvre et CRP sont tardives.",s:"RdB ↑ + zigzag ± pseudo-sinusoïdal"},
+ {ch:"situ",t:"Score de chorioamniotite",d:"Score anglo-saxon sur 5 critères : ligne de base, signes de neuro-inflammation, méconium, irritabilité utérine, paramètres maternels. Au-delà de 5 : réévaluation rapide.",s:"> 5 : réévaluer vite"},
+ {ch:"situ",t:"Fœtus infecté et hypoxie",d:"Un fœtus infecté ne se défend pas contre l'hypoxie : le moindre stress hypoxique peut léser son cerveau. pH au scalp et STAN ne l'aident pas.",s:"Ne se défend pas contre l'hypoxie"},
+ {ch:"situ",t:"Anémie fœtale",d:"Première cause à éliminer devant un tracé sinusoïdal. Causes : Benckiser (vasa praevia), transfusion fœto-maternelle, allo-immunisation rhésus. Examens : test de Kleihauer, vélocimétrie de l'artère cérébrale moyenne.",s:"Sinusoïdal → Kleihauer, ACM"},
+ {ch:"situ",t:"Volémie fœtale",d:"Environ 100 mL : une petite hémorragie fœtale a de grosses conséquences. Le sang passe toujours du fœtus vers la mère.",s:"≈ 100 mL"},
+ {ch:"situ",t:"HRP sur le RCF",d:"Décollement → plus d'échanges sur la zone décollée → ralentissements tardifs, pouvant évoluer vers la bradycardie terminale.",s:"Ralentissements tardifs"},
+ {ch:"situ",t:"Acidocétose maternelle",d:"L'acidose maternelle est transmise au fœtus et mime une hypoxie : tachycardie, baisse de variabilité, ligne de base instable.",s:"Mime une hypoxie"},
+ {ch:"situ",t:"Confusion avec le rythme maternel",d:"Le capteur à ultrasons détecte un mouvement périodique (aorte, iliaques maternelles). Risque maximal aux efforts expulsifs ; le monitoring ne signale parfois qu'une petite flèche.",s:"Capteur qui enregistre la mère"}
+];
+
+/* QCM */
+const QUIZ = [
+ {ch:"intro",q:"Quel est l'objectif de l'analyse du RCF pendant le travail ?",o:["Vérifier que le cœur fœtal bat","Dépister l'hypoxie fœtale","Mesurer la vitalité globale","Prédire la durée du travail"],a:1,e:"Le RCF sert à une seule chose : savoir si le fœtus manque d'oxygène. On surveille surtout le cerveau via le système nerveux autonome."},
+ {ch:"intro",q:"Quel bénéfice du RCF continu est démontré par rapport à l'auscultation intermittente ?",o:["Moins de paralysies cérébrales","Moins de mortalité périnatale","Convulsions néonatales divisées par 2","Moins de césariennes"],a:2,e:"Seul bénéfice prouvé : convulsions néonatales ÷ 2. Il augmente au contraire césariennes et extractions instrumentales."},
+ {ch:"intro",q:"Sur quoi repose l'approche physiologique du RCF ?",o:["Un consensus d'experts","Des expériences sur des fœtus de brebis instrumentés","Des études de cohortes humaines uniquement","L'intelligence artificielle"],a:1,e:"Le « chaînon manquant » physiopathologique vient de l'expérimentation animale (brebis, Westgate 2007)."},
+ {ch:"intro",q:"Quelle est la vitesse de déroulement du papier utilisée dans le cours ?",o:["1 cm/min","2 cm/min","3 cm/min","0,5 cm/min"],a:0,e:"1 cm/min : 10 min entre deux grosses graduations, 1 min par graduation intermédiaire."},
+ {ch:"physio",q:"Quelle est la PO2 normale d'un fœtus ?",o:["5-10 mmHg","20-30 mmHg","50-60 mmHg","80-90 mmHg"],a:1,e:"20-30 mmHg, contre 80-90 mmHg chez l'adulte."},
+ {ch:"physio",q:"Quels sont les trois organes nobles protégés en cas d'hypoxie ?",o:["Cerveau, cœur, reins","Cerveau, cœur, surrénales","Cœur, foie, surrénales","Cerveau, poumons, cœur"],a:1,e:"Cerveau, cœur et surrénales, ces dernières produisant les catécholamines nécessaires à la redistribution."},
+ {ch:"physio",q:"Quel organe le fœtus privilégie-t-il en tout dernier ?",o:["Le cerveau","Les surrénales","Le cœur","Les reins"],a:2,e:"Le cœur : il n'y a pas de vie sans cœur. Il peut sacrifier une partie du cerveau pour le garder."},
+ {ch:"physio",q:"Pourquoi le ralentissement de la fréquence protège-t-il le myocarde ?",o:["Il augmente la systole","Il allonge la diastole, seule phase où les coronaires sont perfusées","Il augmente la pression artérielle","Il réduit le retour veineux"],a:1,e:"Les coronaires ne se remplissent qu'en diastole. Ralentir = plus de perfusion et moins de consommation."},
+ {ch:"physio",q:"Combien d'ATP fournit la glycolyse anaérobie par molécule de glucose ?",o:["38","36","12","2"],a:3,e:"2 ATP (contre 38 en aérobie), avec production de lactates qui font baisser le pH."},
+ {ch:"physio",q:"Pourquoi une baisse des mouvements actifs fait-elle penser à une hypoxie ?",o:["Le fœtus dort plus","Le fœtus économise l'énergie en bougeant moins","Le liquide amniotique diminue","Les muscles sont lésés"],a:1,e:"Arrêter de bouger est la première économie d'énergie du fœtus hypoxique."},
+ {ch:"physio",q:"Quelle réponse à l'hypoxie fait monter la ligne de base ?",o:["Le chémoréflexe","La réponse neurohormonale (catécholamines)","La réponse métabolique","Le baroréflexe"],a:1,e:"Les catécholamines, en quelques minutes à une heure : ligne de base ↑, accélérations qui disparaissent, variabilité conservée."},
+ {ch:"physio",q:"En cas de décompensation, quel est l'ordre des atteintes visibles ?",o:["Bradycardie puis perte de variabilité","Perte de variabilité (cerveau) puis bradycardie terminale (cœur)","Tachycardie puis accélérations","Zigzag puis tracé normal"],a:1,e:"Les neurones du SNA manquent d'énergie d'abord (perte de variabilité), puis le cœur (bradycardie progressive)."},
+ {ch:"physio",q:"Quel délai pour la réponse réflexe des chémorécepteurs ?",o:["Quelques secondes","Quelques minutes","Une heure","Plusieurs heures"],a:0,e:"Quelques secondes : ce sont les ralentissements rythmés par les contractions."},
+ {ch:"param",q:"Sur quelle durée mesure-t-on le rythme de base ?",o:["1 minute","3 minutes","10 minutes","30 minutes"],a:2,e:"Segments de 10 minutes."},
+ {ch:"param",q:"Sur quelle durée mesure-t-on la variabilité ?",o:["Segments de 1 cm (1 min)","Segments de 10 min","Segments de 3 min","Sur tout le tracé"],a:0,e:"Segments de 1 cm, hors accélérations et ralentissements."},
+ {ch:"param",q:"Pourquoi la fréquence de base diminue-t-elle au cours de la grossesse ?",o:["Le cœur grossit","Maturation du parasympathique","Baisse de l'hémoglobine","Augmentation de la PO2"],a:1,e:"Le parasympathique se développe après le sympathique : ~160 bpm à 11-12 SA, parfois 110 à 41 SA + 5."},
+ {ch:"param",q:"Quelle élévation du rythme de base est considérée comme significative ?",o:["5 %","10-15 %","25 %","Seulement au-delà de 160 bpm"],a:1,e:"10 à 15 % (environ 10-15 bpm) par rapport à la fréquence propre du fœtus."},
+ {ch:"param",q:"Laquelle N'EST PAS une cause de tachycardie fœtale ?",o:["Fièvre maternelle","Salbutamol","Bêtabloquants","Déshydratation maternelle"],a:2,e:"Les bêtabloquants donnent plutôt une bradycardie."},
+ {ch:"param",q:"Laquelle N'EST PAS une cause de bradycardie ?",o:["Rythme maternel enregistré","Hypothermie maternelle","Atropine","Maturation parasympathique"],a:2,e:"L'atropine est parasympatholytique : elle accélère plutôt."},
+ {ch:"param",q:"Comment différencier une fausse tachycardie d'une vraie ?",o:["Faire un pH au scalp","Regarder le tracé antérieur, le contexte et les mouvements actifs fœtaux","Attendre 2 heures","Faire une échographie systématique"],a:1,e:"Des accélérations très rapprochées s'accompagnent d'une hyperactivité fœtale visible sur l'enregistrement des mouvements."},
+ {ch:"param",q:"Quelle est la définition d'une variabilité réduite ?",o:["< 10 bpm pendant 10 min","< 5 bpm pendant > 50 min, ou > 3 min dans un ralentissement","< 3 bpm pendant 5 min","< 5 bpm pendant 10 min"],a:1,e:"< 5 bpm pendant plus de 50 min (durée maximale d'un sommeil), ou plus de 3 min dans un ralentissement."},
+ {ch:"param",q:"Qu'est-ce qu'un zigzag ?",o:["Variabilité < 5 bpm","Variabilité > 25 bpm pendant > 1 min 30","Accélérations répétées","Ondulation régulière"],a:1,e:"> 25 bpm pendant plus d'une minute et demie. Synonyme pratique : saltatoire (plus long)."},
+ {ch:"param",q:"Que traduit un zigzag ?",o:["Un sommeil profond","Une hyperexcitation du système nerveux autonome","Une hypoxie chronique","Un artefact"],a:1,e:"Hypoxie d'installation rapide (messages contraires cerveau/cœur) ou inflammation cérébrale."},
+ {ch:"param",q:"À quel moment voit-on typiquement apparaître des zigzags ?",o:["À l'admission","Pendant les efforts expulsifs","Pendant le sommeil fœtal","Après la péridurale"],a:1,e:"Typique des efforts expulsifs, surtout sur un tracé déjà anormal : l'hypoxie s'accélère."},
+ {ch:"param",q:"Quelle est la valeur du cycling ?",o:["Signe d'hypoxie","Signe très rassurant, forte valeur prédictive négative d'hypoxie","Artefact sans valeur","Signe d'infection"],a:1,e:"Alternance veille/sommeil : fœtus bien oxygéné. Non évalué par la CNGOF."},
+ {ch:"param",q:"Une variabilité qui baisse sur un tracé normal, sans tachycardie ni ralentissement, évoque surtout :",o:["Une hypoxie aiguë","Un sommeil fœtal","Une décompensation","Une rupture utérine"],a:1,e:"Elle a peu de chances d'être une hypoxie : sans stress préalable, pas de raison de décompenser."},
+ {ch:"param",q:"Pourquoi les ondulations d'un tracé sinusoïdal ne sont-elles pas de la variabilité ?",o:["Elles sont trop rapides","Ce sont des cycles trop lents (~1 toutes les 40 s)","Elles sont trop amples","Elles sont maternelles"],a:1,e:"La variabilité est le crochetage battement par battement ; le sinusoïdal est fait de cycles."},
+ {ch:"param",q:"Quelle est la définition d'une accélération à terme ?",o:["> 10 bpm > 10 s","> 15 bpm > 15 s","> 20 bpm > 20 s","> 15 bpm > 60 s"],a:1,e:"> 15 bpm pendant > 15 s (avant 32 SA : 10 bpm / 10 s)."},
+ {ch:"param",q:"Quel système reflètent les accélérations ?",o:["Le parasympathique","Le système nerveux somatique (activité motrice)","Les barorécepteurs","Les catécholamines"],a:1,e:"Elles sont liées à l'activité physique du fœtus : premières à disparaître en hypoxie."},
+ {ch:"param",q:"Sur quel paramètre les professionnels sont-ils le plus d'accord ?",o:["La variabilité","Les ralentissements","Les accélérations","Le cycling"],a:2,e:"Les accélérations ont le meilleur accord inter-observateurs."},
+ {ch:"param",q:"Quel temps de repos minimal entre deux contractions en travail induit ?",o:["60 s","90 s","135 s","180 s"],a:2,e:"135 s en travail induit, 90 s en travail spontané."},
+ {ch:"param",q:"Peut-on interpréter un RCF sans tocométrie ?",o:["Oui, sans problème","Non : impossible de typer les ralentissements et de juger la récupération","Oui, si la variabilité est normale","Seulement en début de travail"],a:1,e:"« Si vous ne faites pas gaffe à la tocométrie, vous n'interpréterez pas votre RCF. »"},
+ {ch:"ral",q:"Quels récepteurs entrent en jeu dans les ralentissements tardifs ?",o:["Mécanorécepteurs","Barorécepteurs","Chémorécepteurs","Récepteurs muscariniques"],a:2,e:"Chémorécepteurs, sensibles à la baisse de PO2 ou du pH."},
+ {ch:"ral",q:"Quel est le mécanisme d'un ralentissement précoce ?",o:["Compression du cordon","Compression de la tête fœtale (mécanorécepteurs)","Insuffisance placentaire","Hypotension maternelle"],a:1,e:"Réflexe qui évite l'hypertension intracrânienne, comme le réflexe oculocardiaque."},
+ {ch:"ral",q:"Un ralentissement précoce avec présentation haute et mobile, membranes intactes :",o:["Est typique","N'est pas plausible : chercher un autre mécanisme","Impose une césarienne","Signe une procidence"],a:1,e:"Il faut que la tête puisse être comprimée (fin de dilatation, tête qui s'engage)."},
+ {ch:"ral",q:"Quel est le décalage typique d'un ralentissement tardif par rapport au début de la contraction ?",o:["0 s","Environ 20 s","2 min","5 min"],a:1,e:"Début ~20 s après, nadir après l'acmé, récupération progressive (~30 s)."},
+ {ch:"ral",q:"Que traduit un ralentissement tardif ?",o:["Un réflexe hémodynamique bénin","Une sauvegarde du cœur face au manque d'O2","Une compression de la tête","Un artefact"],a:1,e:"Signal d'alerte sévère : on se demande alors comment va le cerveau (variabilité)."},
+ {ch:"ral",q:"Devant des ralentissements tardifs avec ligne de base qui monte et variabilité conservée :",o:["Naissance immédiate","Fœtus qui compense : discuter un test de seconde ligne","Aucune mesure","Augmenter l'ocytocine"],a:1,e:"Compensé : se poser la question d'un pH au scalp ou STAN. Décompensé : naissance immédiate."},
+ {ch:"ral",q:"Qu'est-ce qui définit avant tout un ralentissement variable ?",o:["Sa synchronisation avec la contraction","Son caractère abrupt : chute et remontée en « mur »","Sa faible profondeur","Sa durée > 3 min"],a:1,e:"Chute en < 30 s : « un mur qui tombe et un mur qui remonte »."},
+ {ch:"ral",q:"Pourquoi les ralentissements variables sont-ils « variables » ?",o:["La contraction change","Le cordon est comprimé différemment à chaque fois","Le fœtus dort","Le capteur bouge"],a:1,e:"Le cordon bouge en permanence : la compression n'est jamais la même."},
+ {ch:"ral",q:"Quel vaisseau du cordon est comprimé en premier, expliquant l'épaule initiale ?",o:["L'artère ombilicale","La veine ombilicale","L'aorte","Les artères hypogastriques"],a:1,e:"La veine (pression plus faible) : retour veineux ↓, le cœur accélère brièvement."},
+ {ch:"ral",q:"Quels critères définissent un variable non compliqué ?",o:["< 60 s et < 60 bpm de profondeur","< 30 s et < 30 bpm","< 3 min","> 60 s ou > 60 bpm"],a:0,e:"< 60 s et < 60 bpm, avec épaules, chute et remontée abruptes."},
+ {ch:"ral",q:"Lequel N'EST PAS un signe de ralentissement variable compliqué ?",o:["Remontée lente","Overshoot","Présence d'épaules","Perte de variabilité dans le ralentissement"],a:2,e:"Les épaules disparaissent dans le variable compliqué."},
+ {ch:"ral",q:"Que signifie l'arrondissement progressif des ralentissements variables ?",o:["Les chémorécepteurs entrent en jeu : la PO2 baisse","Le fœtus dort","La contraction s'affaiblit","Rien"],a:0,e:"Mixte baro + chémo : le fœtus commence à manquer d'oxygène."},
+ {ch:"ral",q:"Dans l'expérience sur la brebis, quand la ligne de base monte-t-elle ?",o:["Occlusion 1 min toutes les 3 min","Occlusion 2 min sur 3","Jamais","Dès la première occlusion"],a:1,e:"1 min sur 3 : pH 7,27, ligne de base stable. 2 min sur 3 : ligne de base ↑, pH 7,13."},
+ {ch:"ral",q:"Pour les ralentissements variables, quels sont les deux critères qui jugent la tolérance fœtale ?",o:["Profondeur et synchronisation","Ligne de base et variabilité entre les ralentissements","Accélérations et cycling","Durée et nombre"],a:1,e:"La ligne de base monte-t-elle ? La variabilité baisse-t-elle ? La synchronisation n'a plus d'importance."},
+ {ch:"ral",q:"Quelle est la définition d'un ralentissement prolongé ?",o:["> 1 min","> 3 min (et < 10 min)","> 10 min","> 5 min"],a:1,e:"Plus de 3 min ; au-delà de 10 min c'est une bradycardie. < 80 bpm > 5 min a la même valeur."},
+ {ch:"ral",q:"Un fœtus à 140 bpm descend à 120 bpm pendant 4 min. Est-ce un vrai ralentissement prolongé ?",o:["Oui, typique","Non : à 120 bpm le fœtus reste hémodynamiquement normal","Oui, c'est une hypoxie aiguë","C'est une bradycardie"],a:1,e:"Le cours retient le seuil < 80 bpm (ou une vraie chute) pour la valeur pathologique."},
+ {ch:"ral",q:"Quelle mesure pour réduire des ralentissements variables ?",o:["Augmenter l'ocytocine","Mobiliser la patiente, hydrater, espacer les contractions","Faire pousser","Péridurale"],a:1,e:"Changer de côté, réhydrater, diminuer l'ocytocine pour respecter 90 s / 135 s."},
+ {ch:"hypox",q:"Quelle est la vitesse maximale de baisse du pH en hypoxie aiguë ?",o:["0,01 par minute","0,1 par minute","0,01 par heure","0,05 par minute"],a:0,e:"0,01/min, soit 0,1 en 10 min (par exemple 7,25 → 7,15)."},
+ {ch:"hypox",q:"Quelles sont les 2 causes iatrogènes (les plus fréquentes) d'hypoxie aiguë ?",o:["HRP et procidence","Hypotension maternelle et hyperstimulation utérine","Péridurale et rupture","Fièvre et infection"],a:1,e:"Les 3 accidents sont HRP, procidence et rupture utérine."},
+ {ch:"hypox",q:"À 3 minutes d'un ralentissement prolongé, que fait-on ?",o:["On attend encore","On prévient l'équipe","On déclenche le code rouge","On fait pousser"],a:1,e:"0-3 min : diagnostic ; à 3 min on lance l'alerte."},
+ {ch:"hypox",q:"Entre 3 et 6 minutes, comment rechercher une rupture utérine au toucher vaginal ?",o:["Sang rouge vif","Présentation remontée ou disparue, dilatation qui a diminué","Cordon palpé","Col fermé"],a:1,e:"Le fœtus est passé à travers la cicatrice. Sang noir sur le doigtier : HRP. Cordon : procidence."},
+ {ch:"hypox",q:"Quand déclenche-t-on le code rouge dans la règle des 3-6-9 ?",o:["À 3 min","Entre 6 et 9 min, en l'absence de signes de récupération","À 15 min","Jamais"],a:1,e:"Puis transfert entre 9 et 12 min et extraction dans les 15 min du code rouge."},
+ {ch:"hypox",q:"Quand faut-il déclencher le code rouge plus tôt ?",o:["Si la variabilité est conservée","Si variabilité réduite et absence de cycling avant, ou tracé lisse dès le début du ralentissement","Si la patiente a une péridurale","Si c'est la nuit"],a:1,e:"Rien ne distingue alors ce ralentissement d'une défaillance terminale."},
+ {ch:"hypox",q:"Quel est le critère de l'hypoxie subaiguë ?",o:["Ralentissement > 3 min","< 60 s sur la ligne de base et > 90 s dans le ralentissement","Ligne de base > 160","Absence de cycling"],a:1,e:"Le fœtus passe plus de temps en apnée qu'en surface : aspect en créneaux."},
+ {ch:"hypox",q:"En combien de temps le pH baisse-t-il de 0,1 en hypoxie subaiguë ?",o:["10 min","20-30 min","2 heures","1 min"],a:1,e:"Trois fois moins vite que l'hypoxie aiguë."},
+ {ch:"hypox",q:"Hypoxie subaiguë pendant les efforts expulsifs : quelle option est toujours possible ?",o:["Pousser plus fort","Arrêter les efforts expulsifs","Augmenter l'ocytocine","Péridurale"],a:1,e:"« Sous la pluie, mieux vaut trouver un abri que courir. »"},
+ {ch:"hypox",q:"Quelle est l'hypoxie la plus fréquente pendant le travail ?",o:["Aiguë","Subaiguë","Évolutive","Chronique"],a:2,e:"Le fœtus arrive bien oxygéné et s'épuise progressivement."},
+ {ch:"hypox",q:"Qu'est-ce qui signe le passage d'une hypoxie évolutive compensée à décompensée ?",o:["La montée de la ligne de base","La perte de la variabilité","L'apparition de ralentissements","La perte des accélérations"],a:1,e:"La ligne de base qui monte signe la compensation ; la perte de variabilité, la décompensation."},
+ {ch:"hypox",q:"Une baisse de variabilité SANS élévation préalable de la ligne de base, dans une hypoxie lente :",o:["Signe une décompensation","Ne correspond pas à la logique d'une décompensation d'hypoxie évolutive","Impose une césarienne","Signe une infection"],a:1,e:"Le fœtus monte d'abord sa fréquence ; sinon chercher une autre explication."},
+ {ch:"hypox",q:"Après des mesures correctrices sur une hypoxie évolutive compensée, combien de temps de surveillance rapprochée ?",o:["5 min","30 à 60 min","3 heures","Aucune"],a:1,e:"On attend des ralentissements moins profonds, une ligne de base qui redescend, une variabilité stable."},
+ {ch:"hypox",q:"Quel signe a presque seul révélé l'hypoxie chronique dans le cas du cours (37 SA + 5, baisse des MAF) ?",o:["Une tachycardie à 180","L'absence de cycling","Des ralentissements profonds","Un tracé plat"],a:1,e:"RdB 140, variabilité ~5, pas d'accélérations, pas de cycling. Enfant né en état de mort apparente."},
+ {ch:"hypox",q:"Devant un tracé d'admission évoquant une hypoxie chronique :",o:["Péridurale et ocytocine pour accélérer","Éviter tout stress hypoxique supplémentaire et demander un avis","Renvoyer à domicile","Rompre les membranes"],a:1,e:"La péridurale crée une vasoplégie qui diminue la perfusion placentaire."},
+ {ch:"hypox",q:"Quel pourcentage des RCIU apparaît après l'échographie de 32 SA ?",o:["10 %","30 %","50 %","70 %"],a:3,e:"70 % : une écho à 32 SA ne peut en dépister que 30 % au mieux."},
+ {ch:"classif",q:"Combien de niveaux compte la classification CNGOF 2007 ?",o:["3","4","5","6"],a:2,e:"Normal, quasi normal, intermédiaire, pathologique, préterminal."},
+ {ch:"classif",q:"CNGOF : un rythme de base à 170 bpm isolé, le reste normal, est :",o:["Normal","Quasi normal","Intermédiaire","Pathologique"],a:1,e:"160-180 bpm : critère quasi normal (faible risque d'acidose)."},
+ {ch:"classif",q:"CNGOF : variables < 60 s mais d'amplitude ≥ 60 bpm :",o:["Normal","Quasi normal","Intermédiaire","Pathologique"],a:2,e:"Variables < 60 s et ≥ 60 bpm = intermédiaire."},
+ {ch:"classif",q:"CNGOF : variables > 60 s ou sévères :",o:["Quasi normal","Intermédiaire","Pathologique","Préterminal"],a:2,e:"Risque important d'acidose."},
+ {ch:"classif",q:"CNGOF : un tracé sinusoïdal est classé :",o:["Quasi normal","Intermédiaire","Pathologique","Normal"],a:2,e:"Avec la variabilité 3-5 bpm > 60 min."},
+ {ch:"classif",q:"CNGOF : tardifs non répétés :",o:["Quasi normal","Intermédiaire","Pathologique","Préterminal"],a:1,e:"Tardifs répétés = pathologique."},
+ {ch:"classif",q:"CNGOF : qu'est-ce qui fait passer de quasi normal à intermédiaire ?",o:["L'absence d'accélérations","L'association de plusieurs critères quasi normaux","Un seul ralentissement précoce","Le cycling"],a:1,e:"Et plusieurs critères intermédiaires font passer à pathologique."},
+ {ch:"classif",q:"CNGOF : définition du préterminal ?",o:["Bradycardie < 90","Absence totale de variabilité (< 3 bpm) et de réactivité","Tardifs répétés","Sinusoïdal"],a:1,e:"Avec ou sans ralentissements ou bradycardie : risque majeur d'acidose."},
+ {ch:"classif",q:"Pour la CNGOF, l'absence isolée d'accélérations est :",o:["Pathologique","Pas pathologique en soi","Préterminale","Intermédiaire"],a:1,e:"Leur présence est rassurante ; leur absence isolée n'est pas pathologique."},
+ {ch:"classif",q:"Quelle limite commune ont les classifications ?",o:["Elles sont trop récentes","Elles classent un instant T, sans trajectoire, et prédisent mal l'acidose","Elles sont trop simples","Elles ne sont pas en français"],a:1,e:"Aire sous la courbe ~0,66 quel que soit le système ; accord inter-observateurs moyen (κ 0,58)."},
+ {ch:"classif",q:"Quelle est la troisième question de l'approche physiologique ?",o:["Quel est le risque d'acidose ?","Le fœtus compense-t-il ?","Faut-il une césarienne ?","Quelle est la classification ?"],a:1,e:"1) Stress ? 2) Quel type ? 3) Compense-t-il ?"},
+ {ch:"classif",q:"Lequel ne fait PAS partie de la réanimation intra-utérine ?",o:["Arrêt de l'ocytocine","Décubitus dorsal strict","Tocolyse d'urgence","Réhydratation IV"],a:1,e:"Au contraire, on évite le décubitus dorsal."},
+ {ch:"classif",q:"Après une tocolyse d'urgence pour hypoxie subaiguë, combien de temps se donne-t-on pour juger l'effet ?",o:["Aucun, on part au bloc","10 à 15 minutes","1 heure","24 heures"],a:1,e:"Arrêter l'ocytocine pour partir aussitôt au bloc n'a pas de sens."},
+ {ch:"classif",q:"Quelle transmission au médecin est la plus juste devant un tracé en créneaux ?",o:["« Ralentissements répétés avec bonne récupération »","« Hypoxie subaiguë »","« Tracé un peu suspect »","« Rien de particulier »"],a:1,e:"Le premier message fait croire qu'on peut attendre."},
+ {ch:"classif",q:"Quelle méthode de seconde ligne la société américaine propose-t-elle à la place du pH au scalp ?",o:["Le STAN","La stimulation digitale du scalp","L'oxymétrie de pouls","Le Doppler"],a:1,e:"Une réponse du fœtus à la stimulation signe une oxygénation correcte."},
+ {ch:"classif",q:"Quelle est la principale limite du pH au scalp ?",o:["Il est trop cher","Il ne donne qu'une valeur à un instant T et comporte des risques","Il est inutilisable à terme","Il nécessite une anesthésie générale"],a:1,e:"Valeur ponctuelle ; risques hémorragiques, infectieux, nécrose."},
+ {ch:"situ",q:"Qu'est-ce que l'infection intra-amniotique d'abord ?",o:["Une infection de la mère","Une infection du fœtus","Une infection du placenta seul","Une infection urinaire"],a:1,e:"On en cherche donc les signes sur le RCF fœtal, avant la fièvre et la CRP."},
+ {ch:"situ",q:"Quelle association de signes RCF évoque une inflammation cérébrale fœtale ?",o:["Bradycardie + accélérations","Élévation de la ligne de base + zigzag et/ou pseudo-sinusoïdal","Ralentissements précoces","Cycling marqué"],a:1,e:"Surtout dans un contexte de rupture des membranes."},
+ {ch:"situ",q:"En cas d'infection, le pH au scalp ou le STAN :",o:["Sont indispensables","N'aident pas : on ne cherche pas une asphyxie","Remplacent l'antibiothérapie","Sont contre-indiqués par la loi"],a:1,e:"Les jumeaux du cas sont nés avec des pH normaux mais des lésions cérébrales."},
+ {ch:"situ",q:"Quelle est la première cause à éliminer devant un tracé sinusoïdal ?",o:["Le sommeil","L'anémie fœtale","La péridurale","L'hypoxie chronique"],a:1,e:"Puis inflammation cérébrale ; en dernier, suction du pouce ou médicaments."},
+ {ch:"situ",q:"Quels examens pour rechercher une anémie fœtale ?",o:["CRP et NFS","Test de Kleihauer et vélocimétrie de l'artère cérébrale moyenne","pH au scalp","Doppler utérin"],a:1,e:"La vélocimétrie ACM « ne coûte pas cher, ne mange pas de pain »."},
+ {ch:"situ",q:"Quel signe RCF donne typiquement un HRP ?",o:["Ralentissements précoces","Ralentissements tardifs","Zigzag","Accélérations"],a:1,e:"Les échanges cessent sur la zone décollée. Peut évoluer vers la bradycardie terminale."},
+ {ch:"situ",q:"Un saignement d'origine maternelle modifie le RCF :",o:["Toujours","Seulement en cas de choc hypovolémique maternel","Jamais","Seulement la nuit"],a:1,e:"En dehors d'un retentissement hémodynamique majeur, pas de modification attendue."},
+ {ch:"situ",q:"Pourquoi l'intoxication au monoxyde de carbone est-elle grave pour le fœtus ?",o:["Le CO ne passe pas le placenta","Le CO a plus d'affinité pour l'hémoglobine fœtale","Elle donne de la fièvre","Elle accélère le travail"],a:1,e:"Le fœtus concentre le CO : l'hémoglobine ne transporte plus l'O2."},
+ {ch:"situ",q:"Sous salbutamol, le tracé monte fortement tandis que l'autre ne bouge pas. Que suspecter ?",o:["Une tachycardie fœtale","Que le tracé qui monte est le rythme maternel","Un artefact","Une infection"],a:1,e:"Le salbutamol fait d'abord monter la mère. Dans le cas du cours, le fœtus était en bradycardie terminale."}
+];
+
+/* Vrai / Faux */
+const VF = [
+ {ch:"intro",s:"Le RCF continu a diminué la paralysie cérébrale.",v:false,e:"Aucun effet sur la paralysie cérébrale ni la mortalité."},
+ {ch:"intro",s:"Le RCF continu augmente le taux de césariennes.",v:true,e:"Il augmente la iatrogénie."},
+ {ch:"intro",s:"La classification CNGOF est surtout fondée sur un accord d'experts.",v:true,e:"Peu de validation scientifique, contrairement à l'approche physiologique."},
+ {ch:"physio",s:"Le fœtus a une PO2 de base proche de celle de l'adulte.",v:false,e:"20-30 mmHg contre 80-90."},
+ {ch:"physio",s:"Le myocarde est perfusé surtout pendant la systole.",v:false,e:"Pendant la diastole."},
+ {ch:"physio",s:"Les surrénales font partie des organes nobles.",v:true,e:"Avec le cerveau et le cœur."},
+ {ch:"physio",s:"La glycolyse anaérobie produit des lactates.",v:true,e:"Ils font baisser le pH."},
+ {ch:"physio",s:"La bradycardie terminale est un arrêt brutal du cœur.",v:false,e:"C'est une bradycardie progressive (stepwise to death)."},
+ {ch:"physio",s:"La réponse métabolique à l'hypoxie est la plus rapide.",v:false,e:"C'est la plus lente (dizaines de minutes)."},
+ {ch:"param",s:"Un rythme de base à 110 bpm à 41 SA + 5 peut être normal.",v:true,e:"Maturation parasympathique."},
+ {ch:"param",s:"Une tachycardie se définit sur 5 minutes.",v:false,e:"Sur 10 minutes ou plus."},
+ {ch:"param",s:"Un ralentissement peut durer plus de 10 minutes.",v:false,e:"Au-delà de 10 minutes, c'est une bradycardie."},
+ {ch:"param",s:"La variabilité se mesure sur des segments de 1 cm.",v:true,e:"Soit 1 minute, hors accélérations et ralentissements."},
+ {ch:"param",s:"Un sommeil fœtal peut durer jusqu'à 50 minutes à terme.",v:true,e:"Au bout d'une heure, il faut avoir statué."},
+ {ch:"param",s:"Le cycling est évalué dans la classification CNGOF.",v:false,e:"Il n'y apparaît pas, c'est un apport de l'approche physiologique."},
+ {ch:"param",s:"Il est recommandé de secouer le fœtus pour le réveiller.",v:false,e:"Ce n'est plus recommandé : on attend."},
+ {ch:"param",s:"Chaque fœtus a sa propre variabilité.",v:true,e:"D'où l'intérêt de comparer aux tracés précédents."},
+ {ch:"param",s:"Un zigzag pendant une tentative de rotation manuelle est un vrai zigzag pathologique.",v:false,e:"C'est une réaction à la stimulation du scalp, plutôt rassurante."},
+ {ch:"param",s:"Avant 32 SA, on peut retenir 10 bpm et 10 s pour définir une accélération.",v:true,e:"Les accélérations sont plus courtes et moins amples chez le prématuré."},
+ {ch:"param",s:"Les remontées juste avant un ralentissement comptent comme des accélérations.",v:false,e:"Les accélérations s'analysent en dehors des ralentissements."},
+ {ch:"param",s:"Avec 5 contractions en 10 minutes, le temps de récupération est suffisant.",v:false,e:"On n'atteint pas 90 s ni 135 s de repos."},
+ {ch:"param",s:"Le capteur à ultrasons peut enregistrer le rythme maternel.",v:true,e:"Il détecte un mouvement périodique, pas forcément le cœur fœtal."},
+ {ch:"ral",s:"Les termes DIP 1 et DIP 2 sont toujours d'actualité.",v:false,e:"« Il n'y a plus de type 1 ! »"},
+ {ch:"ral",s:"Les ralentissements précoces sont fréquents.",v:false,e:"1-2 % : ils sont souvent noyés dans des variables ou mixtes."},
+ {ch:"ral",s:"Un ralentissement tardif traduit un manque d'oxygène.",v:true,e:"Chémorécepteurs, protection du myocarde."},
+ {ch:"ral",s:"Un ralentissement variable pur entraîne un manque d'oxygène.",v:false,e:"C'est un réflexe hémodynamique (barorécepteurs)."},
+ {ch:"ral",s:"Pour les ralentissements variables, la synchronisation avec la contraction est le critère clé.",v:false,e:"On regarde la ligne de base et la variabilité entre les ralentissements."},
+ {ch:"ral",s:"L'overshoot est une vraie accélération somatique.",v:false,e:"C'est une accélération compensatrice du manque d'O2."},
+ {ch:"ral",s:"Un ralentissement < 80 bpm pendant plus de 5 minutes a la valeur d'un ralentissement prolongé.",v:true,e:"Même s'il ne descend pas à 50 bpm."},
+ {ch:"ral",s:"La compression du cordon peut finir par entraîner une hypoxie.",v:true,e:"Si les compressions sont trop longues ou trop rapprochées."},
+ {ch:"hypox",s:"En hypoxie aiguë, le pH baisse au maximum de 0,01 par minute.",v:true,e:"Soit 0,1 en 10 minutes."},
+ {ch:"hypox",s:"Les causes iatrogènes d'hypoxie aiguë sont rares.",v:false,e:"Ce sont les plus fréquentes."},
+ {ch:"hypox",s:"Le code rouge se déclenche dès 3 minutes de ralentissement.",v:false,e:"À 3 min on prévient l'équipe ; code rouge à 6-9 min sans récupération."},
+ {ch:"hypox",s:"Une variabilité conservée dans les 3 premières minutes d'un ralentissement prolongé est de bon pronostic.",v:true,e:"90 % de récupération à 6 min, 95 % à 9 min."},
+ {ch:"hypox",s:"En hypoxie subaiguë, il faut analyser finement la variabilité avant d'agir.",v:false,e:"On reconnaît l'aspect et on limite le temps d'exposition."},
+ {ch:"hypox",s:"Une fois les efforts expulsifs commencés, on doit aller jusqu'à l'accouchement.",v:false,e:"On peut arrêter de pousser."},
+ {ch:"hypox",s:"Dans l'hypoxie évolutive compensée, la variabilité est conservée.",v:true,e:"C'est la ligne de base qui monte."},
+ {ch:"hypox",s:"L'hypoxie évolutive décompensée justifie de poursuivre le travail.",v:false,e:"Naissance rapide."},
+ {ch:"hypox",s:"L'hypoxie chronique est toujours facile à reconnaître.",v:false,e:"C'est un vrai piège : le tracé peut sembler presque normal."},
+ {ch:"hypox",s:"La péridurale peut diminuer la perfusion placentaire.",v:true,e:"Elle crée toujours une petite vasoplégie."},
+ {ch:"classif",s:"FIGO 2015 compte 3 catégories.",v:true,e:"Normal, suspect, pathologique."},
+ {ch:"classif",s:"Pour la CNGOF, la variabilité normale va de 6 à 25 bpm.",v:true,e:"Le cours utilise 5-25 pour l'analyse."},
+ {ch:"classif",s:"CNGOF : un prolongé isolé de moins de 3 min est quasi normal.",v:true,e:"Prolongé > 3 min = intermédiaire ; répétés = pathologique."},
+ {ch:"classif",s:"CNGOF : une variabilité > 25 bpm est classée normale.",v:false,e:"Elle est intermédiaire."},
+ {ch:"classif",s:"CNGOF : un RdB < 90 bpm est pathologique.",v:true,e:"90-100 = intermédiaire, 100-110 = quasi normal."},
+ {ch:"classif",s:"Un RCF normal est très fiable pour exclure une hypoxie chronique.",v:true,e:"Sa spécificité est très grande."},
+ {ch:"classif",s:"Le STAN a un bénéfice clairement démontré.",v:false,e:"Plusieurs études n'ont pas montré de bénéfice mesurable."},
+ {ch:"situ",s:"La fièvre maternelle est un signe précoce d'infection intra-amniotique.",v:false,e:"Elle est tardive et peu sensible."},
+ {ch:"situ",s:"Un fœtus infecté tolère mieux l'hypoxie.",v:false,e:"Il ne se défend pas contre l'hypoxie."},
+ {ch:"situ",s:"Le sang peut passer de la mère vers le fœtus à travers le placenta.",v:false,e:"Toujours du fœtus vers la mère."},
+ {ch:"situ",s:"Les antibiotiques donnés in utero sont très efficaces chez le fœtus.",v:false,e:"Ils atteignent mal des concentrations efficaces chez lui."},
+ {ch:"situ",s:"Une acidocétose maternelle peut mimer une hypoxie fœtale sur le RCF.",v:true,e:"L'acidose maternelle est transmise."}
+];
+
+/* Le juste chiffre */
+const NUM = [
+ {ch:"physio",q:"PO2 fœtale (mmHg)",acc:["20-30","2030"],h:"Deux nombres : x-y"},
+ {ch:"physio",q:"ATP produits par la glycolyse aérobie (par glucose)",acc:["38"]},
+ {ch:"physio",q:"ATP produits par la glycolyse anaérobie",acc:["2"]},
+ {ch:"param",q:"Rythme de base normal (bpm)",acc:["110-160"],h:"x-y"},
+ {ch:"param",q:"Durée minimale pour parler de tachycardie ou de bradycardie (min)",acc:["10"]},
+ {ch:"param",q:"Durée des segments pour mesurer le rythme de base (min)",acc:["10"]},
+ {ch:"param",q:"Élévation significative du rythme de base (%)",acc:["10-15","10","15"],h:"x-y"},
+ {ch:"param",q:"Variabilité normale selon le cours (bpm)",acc:["5-25"],h:"x-y"},
+ {ch:"param",q:"Durée au-delà de laquelle une variabilité < 5 bpm est dite réduite (min)",acc:["50"]},
+ {ch:"param",q:"Durée de variabilité < 5 bpm dans un ralentissement pour la dire réduite (min)",acc:["3"]},
+ {ch:"param",q:"Amplitude au-delà de laquelle on parle de zigzag (bpm)",acc:["25"]},
+ {ch:"param",q:"Durée minimale d'un zigzag (secondes)",acc:["90"],h:"1 min 30 = ? s"},
+ {ch:"param",q:"Durée maximale d'un sommeil fœtal à terme (min)",acc:["50"]},
+ {ch:"param",q:"Accélération à terme : amplitude minimale (bpm)",acc:["15"]},
+ {ch:"param",q:"Accélération à terme : durée minimale (s)",acc:["15"]},
+ {ch:"param",q:"Terme avant lequel on retient 10 bpm / 10 s pour une accélération (SA)",acc:["32"]},
+ {ch:"param",q:"Temps de repos minimal entre contractions en travail spontané (s)",acc:["90"]},
+ {ch:"param",q:"Temps de repos minimal entre contractions en travail induit (s)",acc:["135"]},
+ {ch:"ral",q:"Durée maximale d'un variable non compliqué (s)",acc:["60"]},
+ {ch:"ral",q:"Profondeur maximale d'un variable non compliqué (bpm)",acc:["60"]},
+ {ch:"ral",q:"Décalage du début d'un ralentissement tardif après la contraction (s)",acc:["20"]},
+ {ch:"ral",q:"Durée au-delà de laquelle un ralentissement est prolongé (min)",acc:["3"]},
+ {ch:"ral",q:"Part du débit cardiaque fœtal dirigée vers le placenta (%)",acc:["30-40"],h:"x-y"},
+ {ch:"ral",q:"Ralentissement < X bpm pendant > 5 min = valeur d'hypoxie aiguë. X = ?",acc:["80"]},
+ {ch:"hypox",q:"Baisse du pH par minute en hypoxie aiguë",acc:["0,01","0.01"]},
+ {ch:"hypox",q:"Durée d'hypoxie aiguë pour perdre 0,1 de pH (min)",acc:["10"]},
+ {ch:"hypox",q:"Durée d'hypoxie subaiguë pour perdre 0,1 de pH (min)",acc:["20-30","30"],h:"x-y"},
+ {ch:"hypox",q:"Hypoxie subaiguë : temps maximal sur la ligne de base (s)",acc:["60"]},
+ {ch:"hypox",q:"Hypoxie subaiguë : temps minimal dans le ralentissement (s)",acc:["90"]},
+ {ch:"hypox",q:"Pourcentage de récupération à 6 min (tracé normal avant, variabilité conservée)",acc:["90"]},
+ {ch:"hypox",q:"Pourcentage de récupération à 9 min",acc:["95"]},
+ {ch:"hypox",q:"Délai d'extraction après le code rouge (min)",acc:["15"]},
+ {ch:"hypox",q:"Durée de surveillance rapprochée après mesures correctrices en hypoxie évolutive compensée (min)",acc:["30-60"],h:"x-y"},
+ {ch:"hypox",q:"Pourcentage des RCIU qui apparaissent après 32 SA",acc:["70"]},
+ {ch:"classif",q:"Nombre de niveaux de la classification CNGOF",acc:["5"]},
+ {ch:"classif",q:"Nombre de catégories FIGO 2015",acc:["3"]},
+ {ch:"classif",q:"CNGOF : variabilité d'un tracé normal (bpm)",acc:["6-25"],h:"x-y"},
+ {ch:"classif",q:"CNGOF : variabilité en dessous de laquelle le tracé est préterminal (bpm)",acc:["3"]},
+ {ch:"classif",q:"CNGOF : RdB en dessous duquel le tracé est pathologique (bpm)",acc:["90"]},
+ {ch:"situ",q:"Volémie fœtale approximative (mL)",acc:["100"]},
+ {ch:"situ",q:"Score de chorioamniotite au-delà duquel il faut réévaluer rapidement",acc:["5"]}
+];
+
+/* Tri */
+const SORTS = [
+ {id:"ral",ch:"ral",title:"Quel type de ralentissement ?",bins:["Précoce","Tardif","Variable"],items:[
+  ["Mécanorécepteurs",0],["Chémorécepteurs",1],["Barorécepteurs",2],["Compression de la tête fœtale",0],["Compression du cordon",2],["Insuffisance d'oxygénation",1],
+  ["Nadir au sommet de la contraction",0],["Début ~20 s après la contraction",1],["Chute et remontée en « mur »",2],["Forme qui change d'une contraction à l'autre",2],
+  ["Protection du myocarde",1],["Évite l'hypertension intracrânienne",0],["Protège d'une crise hypertensive",2],["1-2 % des ralentissements",0],["Les plus fréquents",2],
+  ["Épaules avant et après",2],["Remontée progressive (~30 s)",1],["Ancien « DIP 2 »",1],["Ancien « DIP 1 »",0],["Signal d'alerte sévère",1],["Forme en V, U ou W",2]]},
+ {id:"hyp",ch:"hypox",title:"Quel type d'hypoxie ?",bins:["Aiguë","Subaiguë","Évolutive","Chronique"],items:[
+  ["Ralentissement prolongé > 3 min",0],["HRP, procidence, rupture utérine",0],["pH -0,01 par minute",0],["< 60 s ligne de base / > 90 s ralentissement",1],
+  ["Très fréquente aux efforts expulsifs",1],["pH -0,1 en 20-30 min",1],["Ligne de base qui monte puis perte de variabilité",2],["La plus fréquente pendant le travail",2],
+  ["Préexiste au travail",3],["RCIU, post-terme, baisse des MAF",3],["Absence de cycling dès l'admission",3],["Règle des 3-6-9",0],["Arrêter de faire pousser",1],
+  ["Surveillance 30-60 min après mesures correctrices",2],["Hypotension maternelle brutale",0],["Aspect en créneaux",1],["Compensée ou décompensée",2],["À reconnaître sur le tracé d'admission",3]]},
+ {id:"cngof",ch:"classif",title:"Quel niveau CNGOF ?",bins:["Normal","Quasi normal","Intermédiaire","Pathologique","Préterminal"],items:[
+  ["RdB 110-160, variabilité 6-25, accélérations, aucun ralentissement",0],["RdB 160-180",1],["RdB 100-110",1],["Variabilité 3-5 bpm < 40 min",1],["Ralentissements précoces",1],
+  ["Variables < 60 s et < 60 bpm",1],["Prolongé isolé < 3 min",1],["RdB > 180 isolé",2],["RdB 90-100",2],["Variabilité 3-5 bpm > 40 min",2],["Variabilité > 25 bpm",2],
+  ["Tardifs non répétés",2],["Variables < 60 s et ≥ 60 bpm",2],["Prolongé > 3 min",2],["RdB > 180 associé à un autre critère",3],["RdB < 90",3],["Variabilité 3-5 bpm > 60 min",3],
+  ["Sinusoïdal",3],["Tardifs répétés",3],["Variables > 60 s ou sévères",3],["Prolongés > 3 min répétés",3],["Variabilité < 3 bpm, aucune réactivité",4]]},
+ {id:"param",ch:"param",title:"Que reflète ce paramètre ?",bins:["Rythme de base","Variabilité","Accélérations"],items:[
+  ["Balance sympathique / parasympathique",0],["Réponse aux catécholamines",0],["Fièvre, infection",0],["Système nerveux somatique",2],["Activité motrice du fœtus",2],
+  ["Fonctionnement du système nerveux autonome (tronc cérébral)",1],["Oxygénation cérébrale",1],["Première chose à disparaître en hypoxie",2],["Sa montée = compensation",0],
+  ["Sa baisse = décompensation",1],["Mesuré(e) sur 10 min",0],["Mesuré(e) sur 1 min",1],["> 15 bpm pendant > 15 s",2],["Cycling",1],["Meilleur accord entre professionnels",2]]},
+ {id:"cause",ch:"param",title:"Tachycardie ou bradycardie ?",bins:["Tachycardie","Bradycardie"],items:[
+  ["Fièvre maternelle",0],["Salbutamol (sympathomimétique)",0],["Atropine (parasympatholytique)",0],["Hypoxie compensée",0],["Déshydratation maternelle",0],
+  ["Maturation parasympathique (terme dépassé)",1],["Rythme maternel enregistré",1],["Hypothermie maternelle",1],["Bêtabloquants",1],["Bloc de conduction",1],["Infection intra-amniotique",0]]},
+ {id:"rec",ch:"ral",title:"Quel récepteur ?",bins:["Mécanorécepteurs","Barorécepteurs","Chémorécepteurs"],items:[
+  ["Sensibles à la pression intracrânienne",0],["Sensibles à la pression artérielle",1],["Sensibles à la PO2 et au pH",2],["Réponse immédiate (millisecondes)",1],["Réponse lente et progressive",2],
+  ["Ralentissement précoce",0],["Ralentissement variable typique",1],["Ralentissement tardif",2],["Overshoot après le ralentissement",2],["Réflexe proche de l'oculocardiaque",0],["Ralentissements qui s'arrondissent",2]]},
+ {id:"situ",ch:"situ",title:"Infection, anémie ou hypoxie ?",bins:["Infection","Anémie fœtale","Hypoxie"],items:[
+  ["Ligne de base qui monte + zigzag après rupture des membranes",0],["Tracé sinusoïdal régulier",1],["Test de Kleihauer",1],["Vélocimétrie de l'artère cérébrale moyenne",1],
+  ["Score de chorioamniotite",0],["Funiculite à l'anatomopathologie",0],["pH au scalp utile",2],["Hémorragie de Benckiser",1],["Allo-immunisation rhésus",1],
+  ["Ralentissements tardifs avec ligne de base qui monte",2],["STAN utile",2],["E. coli",0],["Ralentissements en créneaux aux efforts expulsifs",2]]}
+];
+
+/* Remettre dans l'ordre */
+const ORDERS = [
+ {ch:"physio",title:"Le chemin de l'oxygène jusqu'au cerveau fœtal",steps:["Air inspiré par la mère","Poumons maternels","Cœur et circulation maternels","Chambre intervilleuse","Syncytiotrophoblaste et cytotrophoblaste","Capillaires villositaires","Cordon (veine ombilicale)","Cœur fœtal droit puis gauche","Cerveau fœtal"]},
+ {ch:"physio",title:"Les trois réponses à l'hypoxie, de la plus rapide à la plus lente",steps:["Chémoréflexe : ralentissements (secondes)","Catécholamines : ligne de base qui monte (minutes à 1 h)","Réponse métabolique : baisse de variabilité (dizaines de minutes)"]},
+ {ch:"physio",title:"Ce que le fœtus sacrifie au fur et à mesure",steps:["Activité motrice (il bouge moins, plus d'accélérations)","Périphérie vasoconstrictée (muscles, intestin, reins)","Cerveau : perte de variabilité","Cœur : bradycardie terminale progressive"]},
+ {ch:"hypox",title:"La règle des 3-6-9",steps:["0-3 min : diagnostic du ralentissement prolongé","À 3 min : prévenir l'équipe","3-6 min : TV (procidence, rupture, sang noir), TA, activité utérine, tocolyse","6-9 min : signes de récupération ? Sinon code rouge","9-12 min : transfert au bloc, analgésie ou AG","Extraction dans les 15 min du code rouge"]},
+ {ch:"hypox",title:"Chronologie de l'hypoxie évolutive",steps:["Tracé normal à l'admission","Apparition de ralentissements, perte des accélérations","Ralentissements plus profonds et arrondis","Ligne de base qui monte, variabilité conservée (compensée)","Perte de la variabilité (décompensée)","Plus d'oscillations (préterminal)","Bradycardie terminale"]},
+ {ch:"hypox",title:"Types d'hypoxie, de l'installation la plus rapide à la plus lente",steps:["Aiguë","Subaiguë","Évolutive","Chronique"]},
+ {ch:"ral",title:"Mécanisme d'un ralentissement variable typique",steps:["Compression de la veine ombilicale : retour veineux ↓","Épaule : brève accélération","Compression des artères ombilicales : crise hypertensive","Chute abrupte de la fréquence (barorécepteurs)","Relâchement des artères : remontée rapide","Épaule finale : retour veineux pas encore rétabli"]},
+ {ch:"classif",title:"Les niveaux CNGOF, du moins grave au plus grave",steps:["Normal","Quasi normal","Intermédiaire","Pathologique","Préterminal"]},
+ {ch:"classif",title:"Les trois questions de l'approche physiologique",steps:["Y a-t-il un stress ?","De quel type ?","Le fœtus compense-t-il ?"]}
+];
+
+/* Cas cliniques */
+const CASES = [
+ {t:"Hypoxie évolutive méconnue",sub:"Primipare, 39 SA + 3, déclenchement",ctx:"Primipare, 39 SA + 3 j, déclenchée pour baisse des mouvements actifs fœtaux. Au début du tracé : RdB 140 bpm stable, variabilité correcte, pas de ralentissement net.",steps:[
+  {q:"Comment qualifier ce tracé de début de travail ?",o:["Normal","Hypoxie chronique","Hypoxie aiguë","Préterminal"],a:0,e:"Fréquence stable à 140, variabilité correcte : tracé normal."},
+  {q:"Apparaissent des ralentissements variables qui s'approfondissent (≥ 60 bpm, ~1 min), s'arrondissent, et la ligne de base monte à 160-165. La variabilité est conservée. Il s'agit de :",o:["Hypoxie évolutive compensée","Hypoxie évolutive décompensée","Hypoxie subaiguë","Tracé normal"],a:0,e:"Ralentissements plus profonds + ligne de base ↑ + variabilité conservée = compensation."},
+  {q:"Surviennent deux ralentissements prolongés consécutifs ; pendant le second, la variabilité disparaît. Que se passe-t-il ?",o:["Récupération attendue","Décompensation : le pH chute (~0,1 par ralentissement)","Sommeil fœtal","Artefact"],a:1,e:"Le moment de l'extraction était plutôt au premier ralentissement prolongé : né à pH 7,10, il serait sorti autour de 7,20."},
+  {q:"L'enfant naît en état de mort apparente (Apgar 0/4/4), encéphalopathie stade III, poids au 2e percentile. Quel élément était passé inaperçu ?",o:["Une infection","Un RCIU (70 % apparaissent après 32 SA)","Une anémie","Un diabète"],a:1,e:"Une seule écho biométrique à 32 SA ne peut dépister que 30 % des RCIU."}]},
+ {t:"Le piège de l'hypoxie chronique",sub:"37 SA + 5, baisse des MAF",ctx:"Primipare, 37 SA + 5, consulte pour baisse des mouvements actifs. Tracé : RdB 140 bpm, variabilité autour de 5 bpm, pas d'accélérations, pas de ralentissement, pas de cycling.",steps:[
+  {q:"Peut-on la renvoyer à domicile ?",o:["Oui, le RdB est normal","Non : absence de cycling et variabilité basse, compatible avec une hypoxie chronique","Oui, il n'y a pas de ralentissement","Oui après 20 min de plus"],a:1,e:"L'absence de cycling était presque le seul signe. L'enfant est né en état de mort apparente et est décédé après 30 min de réanimation."},
+  {q:"Quel est le principal défi de l'hypoxie chronique ?",o:["La reconnaître dès l'admission pour ne pas ajouter de stress hypoxique","La traiter par ocytocine","Attendre les ralentissements","Faire un pH au scalp systématique"],a:0,e:"Tout stress hypoxique supplémentaire peut faire basculer ce fœtus sans réserve."}]},
+ {t:"Ralentissement prolongé",sub:"Que va-t-il se passer ?",ctx:"Tracé normal avant, cycling présent. Survient un ralentissement prolongé ; la variabilité reste visible pendant les 3 premières minutes. Pas de procidence, pas de sang, présentation en place. Hypercinésie visible.",steps:[
+  {q:"Que faites-vous à 3 minutes ?",o:["Code rouge immédiat","Prévenir l'équipe et rechercher les 5 causes","Attendre 10 minutes","Faire pousser"],a:1,e:"Alerte à 3 min ; 3-6 min : TV, TA, activité utérine."},
+  {q:"Mesure à prendre devant l'hypercinésie ?",o:["Augmenter l'ocytocine","Arrêter l'ocytocine et tocolyse d'urgence","Péridurale","Rompre les membranes"],a:1,e:"Réanimation intra-utérine : relâcher l'utérus."},
+  {q:"Quel pronostic de récupération ?",o:["Mauvais","~90 % à 6 min et 95 % à 9 min","Nul","50 %"],a:1,e:"Tracé normal avant + variabilité conservée dans les 3 premières minutes."},
+  {q:"Si au contraire le tracé d'avant était aréactif et le ralentissement lisse dès le début ?",o:["Même conduite","Code rouge plus tôt : possible défaillance terminale","Attendre 15 min","Faire un pH au scalp"],a:1,e:"Rien ne distingue alors ce ralentissement d'un fœtus en stepwise to death."}]},
+ {t:"Jumeaux et rupture des membranes",sub:"34 SA, infection intra-amniotique",ctx:"Grossesse gémellaire bichoriale, 34 SA + 2, rupture de la poche du J1, cerclage retiré. Température normale, CRP 15. Le J1 monte progressivement sa ligne de base (~+10 bpm), quelques zigzags, puis aspect pseudo-sinusoïdal, puis RdB à 160 avec contractions désorganisées.",steps:[
+  {q:"Que recherche-t-on avant tout sur le RCF après une rupture ?",o:["Une hypoxie aiguë","Une infection : élévation de la ligne de base et signes d'inflammation cérébrale","Une anémie","Une procidence seulement"],a:1,e:"L'infection intra-amniotique est d'abord une infection du fœtus."},
+  {q:"L'association ligne de base ↑ + zigzag + pseudo-sinusoïdal évoque :",o:["Un sommeil","Une inflammation du système nerveux central","Une hypoxie chronique","Un artefact"],a:1,e:"Signes suggestifs d'infection fœtale."},
+  {q:"Un pH au scalp aiderait-il ?",o:["Oui","Non : il ne s'agit pas d'une asphyxie","Oui, avec un STAN","Seulement à dilatation complète"],a:1,e:"Les jumeaux sont nés avec des pH normaux mais une infection à E. coli et des lésions ischémiques cérébrales."}]},
+ {t:"Baisse des MAF et tracé ondulant",sub:"37 SA + 3, transfusion fœto-maternelle",ctx:"Primipare, 37 SA + 3, baisse des MAF depuis 6 h. Tracé : RdB 140, stable, mais montées et descentes régulières pendant 25-30 min. Dopplers normaux.",steps:[
+  {q:"Quel aspect du tracé doit alerter ?",o:["Un aspect pseudo-sinusoïdal","Une tachycardie","Des ralentissements tardifs","Rien"],a:0,e:"Il faut l'avoir « dans l'œil »."},
+  {q:"Quelle étiologie rechercher en premier ?",o:["Infection","Anémie fœtale","Hypoxie aiguë","Sommeil"],a:1,e:"L'anémie diminue le transport d'O2 : source d'hypoxie."},
+  {q:"Quel examen simple manquait ?",o:["CRP","Vélocimétrie de l'artère cérébrale moyenne","pH au scalp","IRM"],a:1,e:"Le Kleihauer revient à 1200 hématies fœtales pour 10 000 : énorme. Naissance à pH 6,99, Hb 4,6 g/dL."}]},
+ {t:"Prééclampsie et déclenchement",sub:"38 SA, RCIU méconnu",ctx:"2e pare, prééclampsie, 30e percentile à l'écho du 3e trimestre, pas d'écho récente. Déclenchement par ocytocine : contractions très rapprochées (~1 min de repos). Après rupture, ralentissements fréquents, ligne de base de 145 à 160, le fœtus passe plus de temps dans les ralentissements que sur sa ligne de base.",steps:[
+  {q:"Quel temps de repos aurait dû être respecté sous ocytocine ?",o:["60 s","90 s","135 s","30 s"],a:2,e:"135 s en travail induit."},
+  {q:"Comment qualifier cette phase ?",o:["Hypoxie subaiguë","Hypoxie chronique","Tracé normal","Hypoxie compensée simple"],a:0,e:"Plus de temps dans les ralentissements qu'à la ligne de base."},
+  {q:"L'interne transmet « ralentissements répétés avec bonne récupération ». Qu'aurait-il fallu dire ?",o:["Rien d'autre","« Hypoxie subaiguë »","« Tracé normal »","« Sommeil fœtal »"],a:1,e:"La transmission conditionne la réaction du senior."},
+  {q:"Un ralentissement prolongé lisse dès le début survient. Que faire ?",o:["Attendre la récupération","Code rouge immédiat","Faire pousser","Péridurale"],a:1,e:"Ça ne repartira pas. Naissance à pH 6,95, poids au 2e percentile : RCIU sur prééclampsie (critère de gravité)."}]},
+ {t:"Menace d'accouchement prématuré",sub:"31 SA, HRP et rythme maternel",ctx:"31 SA, contractions, triple tocolyse. Tracé normal puis ralentissement prolongé à 4 cm. 10 min plus tard, pas de récupération ; une péridurale est posée. Sous salbutamol, un tracé monte fortement.",steps:[
+  {q:"Quelle conduite aurait dû être appliquée ?",o:["La règle des 3-6-9","Attendre 30 min","Péridurale","Augmenter la tocolyse"],a:0,e:"Alerte à 3 min, recherche des causes, code rouge à 6-9 min."},
+  {q:"Le tracé qui monte sous salbutamol est probablement :",o:["Le fœtus qui récupère","Le rythme maternel","Un artefact","Une accélération"],a:1,e:"Le salbutamol fait d'abord monter la mère. Le fœtus était en bradycardie terminale."},
+  {q:"En code rouge, quelle anesthésie ?",o:["Péridurale","Anesthésie générale si nécessaire","Rachianesthésie lente","Aucune"],a:1,e:"HRP découvert à la césarienne, Apgar 0/0/0, pH < 6,99."}]},
+ {t:"Variables et efforts expulsifs",sub:"41 SA, variété postérieure",ctx:"41 SA, RdB 125-140 stable, variabilité normale, ralentissements variables typiques (épaules, chute et remontée abruptes) tout au long du travail. À 9 cm, tentative de rotation : variabilité très ample transitoire.",steps:[
+  {q:"Le fœtus décompense-t-il avant les efforts expulsifs ?",o:["Oui","Non : pas de montée de la ligne de base, variables purement baro","On ne peut rien dire","Oui, à cause du zigzag"],a:1,e:"Sans montée de la ligne de base, une décompensation n'est pas dans la logique."},
+  {q:"La variabilité très ample lors de la rotation signifie :",o:["Zigzag pathologique","Réponse à la stimulation du scalp : signe d'oxygénation correcte","Hypoxie aiguë","Infection"],a:1,e:"Équivalent d'une stimulation digitale."},
+  {q:"Aux efforts expulsifs : RdB +20-25 bpm, ralentissement prolongé, variabilité très altérée. Conduite ?",o:["Continuer à pousser 30 min","Extraction rapide (hypoxie évolutive non compensée)","Péridurale","Ocytocine"],a:1,e:"Forceps décidé en 10 min : pH 6,99, réanimé brièvement, bonne évolution car l'exposition à l'hypoxie a été courte."}]},
+ {t:"Diabète de type 1 déséquilibré",sub:"36 SA + 3, acidocétose",ctx:"Diabète de type 1 mal suivi (HbA1c 9 %), contractions et rupture à 36 SA + 3. BU : 4 croix d'acétone. Mère tachycarde ; fœtus tachycarde, variabilité diminuée, plus de cycling, ligne de base instable.",steps:[
+  {q:"Quel diagnostic maternel ?",o:["Prééclampsie","Acidocétose diabétique","Infection","Hypoglycémie"],a:1,e:"Glycémie 2,12 g/L, cétonémie élevée, PCO2 basse."},
+  {q:"Pourquoi le fœtus a-t-il un tracé « d'hypoxie » ?",o:["Il manque d'O2","L'acidose maternelle lui est transmise et perturbe son SNA","Il est infecté","Il dort"],a:1,e:"Corriger l'acidocétose maternelle aurait pu améliorer le tracé. Né à pH 7,21, lactates 5,3."}]}
+];
+
+/* ================= ÉTAT ================= */
+const KEY="rcf-revisions-v1";
+let store={};
+try{store=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){store={}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}}
+function best(game,score,total){const k="best_"+game;const pct=Math.round(score/total*100);if(!store[k]||pct>store[k]){store[k]=pct;save()}}
+store.known=store.known||{}; store.seen=store.seen||{};
+function markSeen(id,ok){store.seen[id]=store.seen[id]||{ok:0,n:0};store.seen[id].n++;if(ok)store.seen[id].ok++;save()}
+
+/* ================= OUTILS ================= */
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const app=$("#app");
+let chapFilter="all";
+function chipsHTML(){return `<div class="chips" role="group" aria-label="Filtrer par chapitre"><button class="chip" data-ch="all" aria-pressed="${chapFilter==="all"}">Tout le cours</button>${Object.entries(CH).map(([k,v])=>`<button class="chip" data-ch="${k}" aria-pressed="${chapFilter===k}">${v}</button>`).join("")}</div>`}
+function bindChips(rerun){app.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{chapFilter=b.dataset.ch;rerun()})}
+const filt=arr=>chapFilter==="all"?arr:arr.filter(x=>x.ch===chapFilter);
+function head(title,desc,withChips=true){return `<div class="game-head"><span class="eyebrow">${esc(title)}</span><h2>${esc(desc)}</h2>${withChips?chipsHTML():""}</div>`}
+function resultHTML(score,total,again){const pct=Math.round(score/total*100);const msg=pct>=90?"Maîtrisé. Passe à un autre jeu ou à un autre chapitre.":pct>=70?"Solide. Refais une partie pour consolider les erreurs.":"À retravailler : relis les explications et recommence.";return `<div class="result"><span class="tag">Score</span><div class="big mono">${score}/${total}</div><p>${msg}</p><div class="row"><button class="btn" id="again">${again}</button><a class="btn alt" href="#accueil" style="text-decoration:none">Autres jeux</a></div></div>`}
+
+/* ================= JEUX ================= */
+const GAMES = {
+ quiz:{name:"Quiz",ico:"QCM",desc:"Questions à choix multiples sur tout le cours, avec explication à chaque réponse.",run:runQuiz},
+ flash:{name:"Cartes mémoire",ico:"DÉF",desc:"Toutes les définitions. Retourne la carte, dis si tu savais : les cartes ratées reviennent.",run:runFlash},
+ paires:{name:"Paires",ico:"⇄",desc:"Associe chaque terme à sa définition courte le plus vite possible.",run:runPairs},
+ vf:{name:"Vrai ou faux",ico:"V/F",desc:"Contre la montre : 8 secondes par affirmation.",run:runVF},
+ chiffres:{name:"Le juste chiffre",ico:"123",desc:"Tape les valeurs à connaître par cœur : seuils, durées, pH.",run:runNum},
+ tri:{name:"Le grand tri",ico:"TRI",desc:"Range chaque élément dans la bonne catégorie : ralentissements, hypoxies, CNGOF…",run:runSort},
+ ordre:{name:"Remets dans l'ordre",ico:"1→9",desc:"Reconstitue les séquences : règle des 3-6-9, hypoxie évolutive, chemin de l'O2…",run:runOrder},
+ cas:{name:"Cas cliniques",ico:"CAS",desc:"Les dossiers du cours, étape par étape, comme en salle de naissance.",run:runCases},
+ traces:{name:"Lecture de RCF",ico:"RCF",desc:"12 tracés à analyser critère par critère avec leur contexte, avec correction CNGOF et approche physiologique.",run:runTraces}
+};
+
+function runHome(){
+ const total=CARDS.length,known=Object.keys(store.known).filter(k=>store.known[k]).length;
+ const nQ=QUIZ.length+VF.length+NUM.length+SORTS.reduce((s,x)=>s+x.items.length,0)+ORDERS.length+CASES.reduce((s,c)=>s+c.steps.length,0)+TRACES.length*8;
+ app.innerHTML=`
+ <section class="hero">
+  <div class="hero-txt"><span class="eyebrow">Interprétation physiologique du RCF</span><h1>Révise le RCF en jouant</h1>
+  <p>Neuf jeux couvrent tout le cours : définitions, chiffres, ralentissements, types d'hypoxie, classification CNGOF, conduites à tenir et cas cliniques. Filtre par chapitre pour cibler tes points faibles.</p></div>
+  <canvas id="ctg" aria-label="Tracé de rythme cardiaque fœtal animé" role="img"></canvas>
+  <div class="stats"><span><b>${CARDS.length}</b> définitions</span><span><b>${nQ}</b> questions et exercices</span><span><b>${known}/${total}</b> cartes maîtrisées</span></div>
+ </section>
+ <div class="games">${Object.entries(GAMES).map(([k,g])=>`<a class="tile" href="#${k}"><span class="ico">${g.ico}</span><h3>${g.name}</h3><p>${g.desc}</p>${store["best_"+k]!=null?`<span class="best">Meilleur score : ${store["best_"+k]} %</span>`:""}</a>`).join("")}</div>
+ <div class="section-title"><h3>Ce que couvrent les jeux</h3><span class="tag">par chapitre</span></div>
+ <div class="chap-list">${Object.entries(CH).map(([k,v])=>{const n=CARDS.filter(c=>c.ch===k).length+QUIZ.filter(c=>c.ch===k).length+VF.filter(c=>c.ch===k).length+NUM.filter(c=>c.ch===k).length;return `<div class="chap"><span>${v}</span><span>${n} éléments</span></div>`}).join("")}</div>`;
+ drawCTG();
+}
+
+/* --- Quiz --- */
+function runQuiz(){
+ let list=shuffle(filt(QUIZ)).slice(0,15),i=0,score=0;
+ function render(){
+  if(i>=list.length){best("quiz",score,list.length);app.innerHTML=head("Quiz","Résultat",false)+`<div class="panel">${resultHTML(score,list.length,"Nouvelle série")}</div>`;$("#again").onclick=runQuiz;return}
+  const it=list[i];const order=shuffle(it.o.map((t,k)=>({t,k})));
+  app.innerHTML=head("Quiz","Choisis la bonne réponse")+`<div class="panel"><div class="meta"><span>Question ${i+1}/${list.length}</span><span>${CH[it.ch]}</span><span>Score ${score}</span></div><div class="bar"><i style="width:${i/list.length*100}%"></i></div><p class="q">${esc(it.q)}</p><div class="opts">${order.map(o=>`<button class="opt" data-k="${o.k}">${esc(o.t)}</button>`).join("")}</div><div id="fb"></div></div>`;
+  bindChips(runQuiz);
+  app.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
+   const ok=+b.dataset.k===it.a;if(ok)score++;markSeen("q"+QUIZ.indexOf(it),ok);
+   app.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(+x.dataset.k===it.a)x.classList.add("ok")});if(!ok)b.classList.add("bad");
+   $("#fb").innerHTML=`<div class="exp ${ok?"ok":"bad"}"><b>${ok?"Bonne réponse.":"Raté."}</b> ${esc(it.e)}</div><div class="row" style="margin-top:12px"><button class="btn" id="nx">${i+1<list.length?"Question suivante":"Voir le score"}</button></div>`;
+   $("#nx").onclick=()=>{i++;render()};$("#nx").focus();
+  });
+ }
+ render();
+}
+
+/* --- Cartes mémoire --- */
+function runFlash(){
+ let deck=shuffle(filt(CARDS)),i=0,ok=0,ko=0,retry=[];
+ function render(){
+  if(i>=deck.length){
+   if(retry.length){deck=shuffle(retry);retry=[];i=0;app.innerHTML=head("Cartes mémoire","Nouveau tour avec les cartes ratées",false)+`<div class="panel"><p>Il te reste <b>${deck.length}</b> carte(s) à revoir.</p><div class="row"><button class="btn" id="go">Revoir ces cartes</button></div></div>`;$("#go").onclick=render;return}
+   best("flash",ok,ok+ko);app.innerHTML=head("Cartes mémoire","Paquet terminé",false)+`<div class="panel">${resultHTML(ok,ok+ko,"Recommencer le paquet")}</div>`;$("#again").onclick=runFlash;return}
+  const c=deck[i];
+  app.innerHTML=head("Cartes mémoire","Donne la définition, puis retourne la carte")+`<div class="panel"><div class="meta"><span>Carte ${i+1}/${deck.length}</span><span>${CH[c.ch]}</span><span>✓ ${ok} · ✗ ${ko}</span></div>
+  <div class="flash" id="fc" tabindex="0" role="button" aria-label="Retourner la carte"><div class="flash-in"><div class="face"><span class="tag" style="text-align:center">Terme</span><div class="term">${esc(c.t)}</div><p style="text-align:center;color:var(--muted);font-size:.9rem">Touche la carte pour la retourner</p></div><div class="face back"><span class="tag">${esc(c.t)}</span><p class="def">${esc(c.d)}</p></div></div></div>
+  <div class="row" id="rate" hidden><button class="btn badb" id="no">À revoir</button><button class="btn good" id="yes">Je savais</button></div></div>`;
+  bindChips(runFlash);
+  const fc=$("#fc");const flip=()=>{fc.classList.toggle("on");$("#rate").hidden=false};fc.onclick=flip;fc.onkeydown=e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();flip()}};
+  $("#yes").onclick=()=>{ok++;store.known[c.t]=true;save();i++;render()};
+  $("#no").onclick=()=>{ko++;store.known[c.t]=false;save();retry.push(c);i++;render()};
+ }
+ render();
+}
+
+/* --- Paires --- */
+function runPairs(){
+ const pool=shuffle(filt(CARDS)).slice(0,6);let found=0,errors=0,sel=null;const t0=Date.now();
+ const terms=shuffle(pool.map((c,k)=>({k,t:c.t}))),defs=shuffle(pool.map((c,k)=>({k,t:c.s})));
+ app.innerHTML=head("Paires","Associe chaque terme à sa définition")+`<div class="panel"><div class="meta"><span id="pf">0/${pool.length} paires</span><span id="pe">0 erreur</span></div><div class="mem"><div class="col">${terms.map(x=>`<button class="mcard term" data-k="${x.k}" data-s="t">${esc(x.t)}</button>`).join("")}</div><div class="col">${defs.map(x=>`<button class="mcard" data-k="${x.k}" data-s="d">${esc(x.t)}</button>`).join("")}</div></div><div id="pend"></div></div>`;
+ bindChips(runPairs);
+ app.querySelectorAll(".mcard").forEach(b=>b.onclick=()=>{
+  if(b.classList.contains("done"))return;
+  if(!sel||sel.dataset.s===b.dataset.s){if(sel)sel.classList.remove("sel");sel=b;b.classList.add("sel");return}
+  if(sel.dataset.k===b.dataset.k){[sel,b].forEach(x=>{x.classList.remove("sel");x.classList.add("done");x.disabled=true});found++;$("#pf").textContent=`${found}/${pool.length} paires`;
+   if(found===pool.length){const sec=Math.round((Date.now()-t0)/1000);const sc=Math.max(0,pool.length-errors);best("paires",sc,pool.length);$("#pend").innerHTML=`<div class="exp ok"><b>Terminé en ${sec} s</b> avec ${errors} erreur(s).</div><div class="row" style="margin-top:12px"><button class="btn" id="again">Nouvelle grille</button></div>`;$("#again").onclick=runPairs}}
+  else{errors++;$("#pe").textContent=`${errors} erreur${errors>1?"s":""}`;[sel,b].forEach(x=>{x.classList.add("shake");setTimeout(()=>x.classList.remove("shake","sel"),350)})}
+  sel=null;
+ });
+}
+
+/* --- Vrai / Faux --- */
+let vfTimer=null;
+function runVF(){
+ clearInterval(vfTimer);let list=shuffle(filt(VF)).slice(0,15),i=0,score=0;
+ function render(){
+  clearInterval(vfTimer);
+  if(i>=list.length){best("vf",score,list.length);app.innerHTML=head("Vrai ou faux","Résultat",false)+`<div class="panel">${resultHTML(score,list.length,"Nouvelle série")}</div>`;$("#again").onclick=runVF;return}
+  const it=list[i];let left=8;
+  app.innerHTML=head("Vrai ou faux","Réponds avant la fin du chrono")+`<div class="panel"><div class="meta"><span>${i+1}/${list.length}</span><span class="timer" id="tm">8 s</span><span>Score ${score}</span></div><div class="bar"><i id="tb" style="width:100%"></i></div><div class="vf-card">${esc(it.s)}</div><div class="vf-btns"><button class="btn good" data-v="1">Vrai</button><button class="btn badb" data-v="0">Faux</button></div><div id="fb"></div></div>`;
+  bindChips(runVF);
+  const answer=v=>{clearInterval(vfTimer);const ok=v===it.v;if(ok)score++;app.querySelectorAll(".vf-btns .btn").forEach(b=>b.disabled=true);
+   $("#fb").innerHTML=`<div class="exp ${ok?"ok":"bad"}"><b>${v===null?"Temps écoulé.":ok?"Exact.":"Non."}</b> C'est <b>${it.v?"vrai":"faux"}</b> : ${esc(it.e)}</div><div class="row" style="margin-top:12px"><button class="btn" id="nx">Suivante</button></div>`;$("#nx").onclick=()=>{i++;render()};$("#nx").focus()};
+  app.querySelectorAll(".vf-btns .btn").forEach(b=>b.onclick=()=>answer(b.dataset.v==="1"));
+  vfTimer=setInterval(()=>{left-=.1;const tb=$("#tb"),tm=$("#tm");if(!tb){clearInterval(vfTimer);return}tb.style.width=Math.max(0,left/8*100)+"%";tm.textContent=Math.ceil(Math.max(0,left))+" s";if(left<=0)answer(null)},100);
+ }
+ render();
+}
+
+/* --- Le juste chiffre --- */
+function norm(s){return String(s).toLowerCase().replace(/bpm|mmhg|min|sec|ml|%|s\b|sa\b/g,"").replace(/\s+/g,"").replace(/à|–|—/g,"-").replace(/\./g,",").replace(/^-+|-+$/g,"")}
+function runNum(){
+ let list=shuffle(filt(NUM)).slice(0,12),i=0,score=0;
+ function render(){
+  if(i>=list.length){best("chiffres",score,list.length);app.innerHTML=head("Le juste chiffre","Résultat",false)+`<div class="panel">${resultHTML(score,list.length,"Nouvelle série")}</div>`;$("#again").onclick=runNum;return}
+  const it=list[i];
+  app.innerHTML=head("Le juste chiffre","Tape la valeur")+`<div class="panel"><div class="meta"><span>${i+1}/${list.length}</span><span>${CH[it.ch]}</span><span>Score ${score}</span></div><p class="q">${esc(it.q)}</p><form id="nf" class="row"><input class="inp" id="ni" autocomplete="off" inputmode="text" placeholder="${it.h?esc(it.h):"ta réponse"}" aria-label="Ta réponse"><button class="btn" type="submit">Valider</button></form><div id="fb"></div></div>`;
+  bindChips(runNum);$("#ni").focus();
+  $("#nf").onsubmit=e=>{e.preventDefault();const v=norm($("#ni").value);if(!v)return;const ok=it.acc.some(a=>norm(a)===v);if(ok)score++;$("#ni").disabled=true;$("#nf button").disabled=true;
+   $("#fb").innerHTML=`<div class="exp ${ok?"ok":"bad"}"><b>${ok?"Exact.":"Non."}</b> Réponse : <span class="mono">${esc(it.acc[0])}</span></div><div class="row" style="margin-top:12px"><button class="btn" id="nx">Suivante</button></div>`;$("#nx").onclick=()=>{i++;render()};$("#nx").focus()};
+ }
+ render();
+}
+
+/* --- Tri --- */
+function runSort(pick){
+ const sets=chapFilter==="all"?SORTS:SORTS.filter(s=>s.ch===chapFilter);
+ if(!pick){
+  app.innerHTML=head("Le grand tri","Choisis une catégorie à trier")+`<div class="panel"><div class="case-list">${(sets.length?sets:SORTS).map(s=>`<button class="case-btn" data-id="${s.id}"><b>${esc(s.title)}</b><span>${s.bins.join(" · ")} — ${s.items.length} éléments</span></button>`).join("")}</div></div>`;
+  bindChips(()=>runSort());app.querySelectorAll(".case-btn").forEach(b=>b.onclick=()=>runSort(SORTS.find(s=>s.id===b.dataset.id)));return}
+ const items=shuffle(pick.items);let i=0,score=0;
+ function render(){
+  if(i>=items.length){best("tri",score,items.length);app.innerHTML=head("Le grand tri",pick.title,false)+`<div class="panel">${resultHTML(score,items.length,"Autre tri")}</div>`;$("#again").onclick=()=>runSort();return}
+  const [txt,cat]=items[i];
+  app.innerHTML=head("Le grand tri",pick.title,false)+`<div class="panel"><div class="meta"><span>${i+1}/${items.length}</span><span>Score ${score}</span></div><div class="bar"><i style="width:${i/items.length*100}%"></i></div><div class="tri-item">${esc(txt)}</div><div class="bins">${pick.bins.map((b,k)=>`<button class="bin" data-k="${k}">${esc(b)}</button>`).join("")}</div><div id="fb"></div></div>`;
+  app.querySelectorAll(".bin").forEach(b=>b.onclick=()=>{const ok=+b.dataset.k===cat;if(ok)score++;app.querySelectorAll(".bin").forEach(x=>{x.disabled=true;if(+x.dataset.k===cat)x.classList.add("ok")});if(!ok)b.classList.add("bad");
+   if(ok){setTimeout(()=>{i++;render()},550)}else{$("#fb").innerHTML=`<div class="exp bad">Bonne catégorie : <b>${esc(pick.bins[cat])}</b></div><div class="row" style="margin-top:12px"><button class="btn" id="nx">Suivant</button></div>`;$("#nx").onclick=()=>{i++;render()};$("#nx").focus()}});
+ }
+ render();
+}
+
+/* --- Ordre --- */
+function runOrder(){
+ let list=shuffle(filt(ORDERS));if(!list.length)list=shuffle(ORDERS);let i=0,score=0;
+ function render(){
+  if(i>=list.length){best("ordre",score,list.length);app.innerHTML=head("Remets dans l'ordre","Résultat",false)+`<div class="panel">${resultHTML(score,list.length,"Recommencer")}</div>`;$("#again").onclick=runOrder;return}
+  const it=list[i];let pool=shuffle(it.steps.map((t,k)=>({t,k}))),chosen=[];
+  function draw(){
+   app.innerHTML=head("Remets dans l'ordre",it.title)+`<div class="panel"><div class="meta"><span>Séquence ${i+1}/${list.length}</span><span>${CH[it.ch]}</span><span>Score ${score}</span></div>
+   <span class="lbl">Ton ordre</span><div class="seq" id="ch">${chosen.map((c,n)=>`<button class="seq-item" data-n="${n}"><span class="n">${n+1}</span><span>${esc(c.t)}</span></button>`).join("")||`<p style="color:var(--muted);font-size:.9rem">Touche les étapes ci-dessous dans le bon ordre. Touche une étape placée pour la retirer.</p>`}</div>
+   <span class="lbl">Étapes à placer</span><div class="seq pool">${pool.map((c,n)=>`<button class="seq-item" data-p="${n}"><span class="n">·</span><span>${esc(c.t)}</span></button>`).join("")}</div><div id="fb"></div></div>`;
+   bindChips(runOrder);
+   app.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{chosen.push(pool.splice(+b.dataset.p,1)[0]);if(!pool.length)check();else draw()});
+   app.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{pool.push(chosen.splice(+b.dataset.n,1)[0]);draw()});
+  }
+  function check(){
+   const ok=chosen.every((c,n)=>c.k===n);if(ok)score++;
+   app.innerHTML=head("Remets dans l'ordre",it.title)+`<div class="panel"><div class="seq">${chosen.map((c,n)=>`<div class="seq-item ${c.k===n?"ok":"bad"}"><span class="n">${n+1}</span><span>${esc(c.t)}</span></div>`).join("")}</div>
+   <div class="exp ${ok?"ok":"bad"}"><b>${ok?"Séquence parfaite.":"Pas tout à fait. Le bon ordre :"}</b>${ok?"":`<ol style="margin:6px 0 0;padding-left:20px">${it.steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol>`}</div>
+   <div class="row"><button class="btn" id="nx">${i+1<list.length?"Séquence suivante":"Voir le score"}</button></div></div>`;
+   $("#nx").onclick=()=>{i++;render()};
+  }
+  draw();
+ }
+ render();
+}
+
+/* --- Cas cliniques --- */
+function runCases(idx){
+ if(idx==null){
+  app.innerHTML=head("Cas cliniques","Choisis un dossier",false)+`<div class="panel"><div class="case-list">${CASES.map((c,k)=>`<button class="case-btn" data-k="${k}"><b>${esc(c.t)}</b><span>${esc(c.sub)} · ${c.steps.length} étapes</span></button>`).join("")}</div></div>`;
+  app.querySelectorAll(".case-btn").forEach(b=>b.onclick=()=>runCases(+b.dataset.k));return}
+ const c=CASES[idx];let s=0,score=0;
+ function render(){
+  if(s>=c.steps.length){best("cas",score,c.steps.length);app.innerHTML=head("Cas clinique",c.t,false)+`<div class="panel">${resultHTML(score,c.steps.length,"Autre dossier")}</div>`;$("#again").onclick=()=>runCases();return}
+  const st=c.steps[s];const order=shuffle(st.o.map((t,k)=>({t,k})));
+  app.innerHTML=head("Cas clinique",c.t,false)+`<div class="panel"><div class="meta"><span>Étape ${s+1}/${c.steps.length}</span><span>Score ${score}</span></div><div class="case-ctx">${esc(c.ctx)}</div><p class="q">${esc(st.q)}</p><div class="opts">${order.map(o=>`<button class="opt" data-k="${o.k}">${esc(o.t)}</button>`).join("")}</div><div id="fb"></div></div>`;
+  app.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{const ok=+b.dataset.k===st.a;if(ok)score++;app.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(+x.dataset.k===st.a)x.classList.add("ok")});if(!ok)b.classList.add("bad");
+   $("#fb").innerHTML=`<div class="exp ${ok?"ok":"bad"}"><b>${ok?"Bonne décision.":"Pas la bonne décision."}</b> ${esc(st.e)}</div><div class="row" style="margin-top:12px"><button class="btn" id="nx">${s+1<c.steps.length?"Étape suivante":"Fin du dossier"}</button></div>`;$("#nx").onclick=()=>{s++;render()};$("#nx").focus()});
+ }
+ render();
+}
+
+/* ================= LIS LE TRACÉ ================= */
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+function mkCtx(start,every,end,d,a,dec,extra){const out=[];let i=0;for(let t=start;t<end;t+=every,i++)out.push(Object.assign({t,d,a,dec:typeof dec==="function"?dec(i,t):dec},extra||{}));return out}
+function genTrace(sp){
+ const R=rng(sp.seed||1),N=sp.min*120,b=new Float32Array(N),n=new Float32Array(N),m=new Float32Array(N).fill(1),u=new Float32Array(N);
+ const val=(x,t)=>typeof x==="function"?x(t):x;
+ const osc=Array.from({length:4},()=>({f:1.5+R()*5.5,p:R()*6.283}));let j=0;
+ for(let i=0;i<N;i++){const tm=i/120;let s=0;for(const o of osc)s+=Math.sin(2*Math.PI*o.f*tm+o.p);j=.6*j+(R()-.5);const a=val(sp.v,tm);n[i]=a*(s/4*.9+j*.35);b[i]=val(sp.base,tm);u[i]=8+R()*3}
+ const add=(s0,dur,fn,arr=b)=>{const i0=Math.max(0,Math.round(s0*2)),i1=Math.min(N,Math.round((s0+dur)*2));for(let i=i0;i<i1;i++){const sec=i/2-s0;arr[i]+=fn(sec/dur,sec)}};
+ const mul=(s0,dur,k)=>{const i0=Math.max(0,Math.round(s0*2)),i1=Math.min(N,Math.round((s0+dur)*2));for(let i=i0;i<i1;i++)m[i]=Math.min(m[i],k)};
+ const bell=x=>Math.pow(Math.sin(Math.PI*x),2);
+ (sp.acc||[]).forEach(t=>add(t*60,50,x=>22*Math.pow(Math.sin(Math.PI*x),1.5)));
+ (sp.ctx||[]).forEach(c=>{const s0=c.t*60,d=c.d||70;add(s0,d,x=>(c.a||60)*bell(x),u);
+  if(c.push)for(let k=0;k<3;k++)add(s0+d*(.25+k*.2),9,x=>22*bell(x),u);
+  const D=c.dec;if(!D)return;
+  if(D.type==="early")add(s0,d,x=>-D.depth*bell(x));
+  if(D.type==="late")add(s0+(D.lag||25),d+10,x=>-D.depth*Math.pow(Math.sin(Math.PI*x),1.3));
+  if(D.type==="var"){const st=s0+(D.off??8),dur=D.dur,fall=D.fall||7,rise=D.rise||7;
+   if(D.sh!==false)add(st-12,12,x=>9*Math.sin(Math.PI*x));
+   add(st,dur,(x,sec)=>{let k=sec<fall?sec/fall:sec>dur-rise?(dur-sec)/rise:1;const w=D.w?.18*Math.sin(Math.PI*2*Math.max(0,sec-fall)/(dur-fall-rise)):0;return -D.depth*k*(.92+.08*Math.sin(sec/3)-w)});
+   if(D.over)add(st+dur,40,x=>14*Math.sin(Math.PI*x));else if(D.sh!==false)add(st+dur,12,x=>9*Math.sin(Math.PI*x));
+   if(D.flat)mul(st+fall,dur-fall-rise,D.flat)}
+ });
+ (sp.pro||[]).forEach(p=>{const s0=p.t*60;add(s0,p.dur,(x,sec)=>-p.depth*Math.max(0,Math.min(1,sec/25,(p.dur-sec)/(p.rise||40))));if(p.flat)mul(s0+20,p.dur,p.flat)});
+ if(sp.sin){for(let i=0;i<N;i++){b[i]+=sp.sin.amp/2*Math.sin(2*Math.PI*(i/2)/sp.sin.per);m[i]=Math.min(m[i],.12)}}
+ const f=new Float32Array(N);for(let i=0;i<N;i++)f[i]=b[i]+n[i]*m[i];return {f,u,N};
+}
+function drawTrace(cv,sp){
+ const {f,u,N}=genTrace(sp);
+ const P={paper:"#fffaf6",minor:"#fbe0d2",major:"#f4b597",ten:"#e98c66",band:"rgba(244,160,120,.16)",lab:"#e07a52",fhr:"#141414",toco:"#3b4ba0",axis:"#555"};
+ const PXM=34,L=34,BP=1.5,top=10,lo=50,hi=210,fh=(hi-lo)*BP,gap=26,th=90,H=top+fh+gap+th+8,W=L+sp.min*PXM+6;
+ const dpr=Math.min(2,window.devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+"px";cv.style.height=H+"px";
+ const c=cv.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle="#fff";c.fillRect(0,0,W,H);
+ const y=v=>top+(hi-v)*BP,tb=top+fh+gap,yu=v=>tb+th-(v/100)*th,X=s=>L+s/60*PXM,R=L+sp.min*PXM;
+ const ln=(x1,y1,x2,y2)=>{c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()};
+ c.fillStyle=P.paper;c.fillRect(L,y(hi),R-L,fh);c.fillRect(L,tb,R-L,th);
+ c.fillStyle=P.band;c.fillRect(L,y(160),R-L,y(110)-y(160));
+ c.lineWidth=1;
+ for(let v=lo;v<=hi;v+=10){c.strokeStyle=(v%30===0)?P.major:P.minor;ln(L,y(v),R,y(v))}
+ for(let v=0;v<=100;v+=10){c.strokeStyle=v%50===0?P.major:P.minor;ln(L,yu(v),R,yu(v))}
+ for(let s=0;s<=sp.min*60;s+=20){const isMin=s%60===0,isTen=s%600===0;c.strokeStyle=isTen?P.ten:isMin?P.major:P.minor;c.lineWidth=isTen?1.4:1;ln(X(s),y(hi),X(s),y(lo));ln(X(s),tb,X(s),tb+th)}
+ c.lineWidth=1;c.strokeStyle=P.major;c.strokeRect(L,y(hi),R-L,fh);c.strokeRect(L,tb,R-L,th);
+ c.font="10px "+getComputedStyle(document.documentElement).getPropertyValue("--f-mono");
+ c.fillStyle=P.axis;c.textAlign="right";for(let v=60;v<=210;v+=30)c.fillText(v,L-5,y(v)+3);c.fillText("100",L-5,yu(100)+3);c.fillText("50",L-5,yu(50)+3);c.fillText("0",L-5,yu(0)+3);
+ c.fillStyle=P.lab;c.textAlign="left";for(let m=0;m<sp.min;m+=10)for(let v=60;v<=210;v+=30)c.fillText(v,X(m*60)+3,y(v)-2);
+ c.fillStyle=P.axis;c.textAlign="center";for(let m=5;m<=sp.min;m+=5)c.fillText(m+" min",Math.min(X(m*60),R-18),tb-9);
+ c.lineJoin="round";c.strokeStyle=P.toco;c.lineWidth=1.4;c.beginPath();for(let i=0;i<N;i+=2){const xx=X(i/2),yy=yu(Math.min(100,u[i]));i?c.lineTo(xx,yy):c.moveTo(xx,yy)}c.stroke();
+ c.strokeStyle=P.fhr;c.lineWidth=1.2;c.beginPath();for(let i=0;i<N;i+=2){const xx=X(i/2),yy=y(Math.max(lo,Math.min(hi,f[i])));i?c.lineTo(xx,yy):c.moveTo(xx,yy)}c.stroke();
+}
+
+const TRACES=[
+ {t:"Admission en travail",sub:"39 SA + 2, travail spontané",ctx:"Primipare, 39 SA + 2, grossesse sans particularité. Arrive à 4 cm, contractions régulières, mouvements actifs normaux. Tracé d'admission de 40 minutes.",
+  sp:{seed:3,min:40,base:135,v:t=>t>14&&t<34?3.5:13,acc:[2.5,6,9.5,12,35.5,38.5],ctx:mkCtx(1,3.5,40,65,45,null)},
+  steps:[
+  {q:"Quel est le rythme de base ?",o:["≈ 135 bpm","≈ 115 bpm","≈ 155 bpm","≈ 170 bpm"],a:0,e:"On regarde la moyenne sur 10 min, sans compter les accélérations : environ 135 bpm, c'est normal à 39 SA."},
+  {q:"Y a-t-il des accélérations ?",o:["Oui, plusieurs, de plus de 15 bpm pendant plus de 15 s","Non, aucune","Seulement pendant les contractions","Ce sont des overshoots"],a:0,e:"Les accélérations reflètent l'activité motrice du fœtus (système somatique). Elles sont rassurantes."},
+  {q:"Que se passe-t-il entre la 14e et la 34e minute environ ?",o:["Une phase de sommeil fœtal : la variabilité baisse puis redevient normale (cycling)","Une hypoxie qui décompense","Un tracé sinusoïdal","Le capteur enregistre le rythme maternel"],a:0,e:"Une phase de moins de 50 min entourée de variabilité normale et d'accélérations, c'est le cycling. Il a une très forte valeur prédictive négative d'hypoxie."},
+  {q:"Quelle est ton interprétation, et ta conduite ?",o:["Tracé normal avec cycling : surveillance habituelle","Hypoxie chronique : demander un avis","Stimuler le fœtus pour le réveiller","Faire un pH au scalp"],a:0,e:"Rien n'indique un stress. On ne stimule plus le fœtus : on attend qu'il se réveille."}]},
+ {t:"Fin de dilatation",sub:"40 SA, 9 cm",ctx:"Deuxième pare, 40 SA. Dilatation à 9 cm, tête engagée, poche rompue, liquide clair. Tracé de 30 minutes.",
+  sp:{seed:5,min:30,base:140,v:12,acc:[.5,3.5],ctx:mkCtx(2,2.8,30,75,70,{type:"early",depth:20})},
+  steps:[
+  {q:"Quel est le rythme de base ?",o:["≈ 140 bpm","≈ 120 bpm","≈ 160 bpm","≈ 100 bpm"],a:0,e:"Il est stable à environ 140 bpm."},
+  {q:"Comment se placent les ralentissements par rapport aux contractions ?",o:["Ils sont synchrones : ils commencent avec la contraction et leur point le plus bas tombe au sommet de celle-ci","Ils sont décalés : le point le plus bas arrive après le sommet","Ils sont abrupts et changent de forme","Ils durent plus de 3 min"],a:0,e:"Chaque ralentissement est le miroir de la contraction."},
+  {q:"De quel type de ralentissement s'agit-il ?",o:["Précoces","Tardifs","Variables","Prolongés"],a:0,e:"Ils sont uniformes, peu profonds (environ 20 bpm) et synchrones de la contraction."},
+  {q:"Ce mécanisme est-il plausible ici ?",o:["Oui : à 9 cm avec la tête engagée, la tête est comprimée (mécanorécepteurs)","Non, ces ralentissements signent une hypoxie","Non, il faudrait une présentation haute","Oui, ils signent une compression du cordon"],a:0,e:"Une présentation haute et mobile avec la poche intacte rendrait ce mécanisme peu plausible."},
+  {q:"Quelle classification CNGOF, et quelle conduite ?",o:["Quasi normal : surveillance, le fœtus ne manque pas d'O2","Pathologique : césarienne","Intermédiaire : pH au scalp","Préterminal"],a:0,e:"Les ralentissements précoces sont un réflexe bénin."}]},
+ {t:"Ralentissements sous péridurale",sub:"40 SA + 1, 7 cm",ctx:"Primipare, 40 SA + 1, travail spontané, péridurale. Dilatation à 7 cm. Tracé de 30 minutes.",
+  sp:{seed:9,min:30,base:130,v:13,acc:[.8,3.4,12.4],ctx:mkCtx(2,3,30,70,60,i=>({type:"var",depth:[40,50,35,55,45,30,50,42,38,48][i%10],dur:[35,45,30,50,40,28,45,38,33,42][i%10],off:[5,15,8,20,3,12,18,6,10,14][i%10],w:i%3===1}))},
+  steps:[
+  {q:"De quel type de ralentissement s'agit-il ?",o:["Variables","Précoces","Tardifs","Prolongés"],a:0,e:"Ils chutent et remontent de façon abrupte (« un mur qui tombe »). Leur forme, leur profondeur et leur décalage changent d'une contraction à l'autre, et ils ont des épaules."},
+  {q:"Sont-ils compliqués ?",o:["Non : moins de 60 s, moins de 60 bpm, épaules présentes, remontée rapide","Oui : ils durent plus de 60 s","Oui : il y a un overshoot","Impossible à dire"],a:0,e:"Ce sont des variables non compliqués : seuls les barorécepteurs sont en jeu, sans effet sur la PO2."},
+  {q:"Quel est leur mécanisme ?",o:["Compression du cordon, qui active les barorécepteurs","Compression de la tête, qui active les mécanorécepteurs","Hypoxie, qui active les chémorécepteurs","Hypotension maternelle"],a:0,e:"Quand les artères ombilicales sont comprimées, la pression monte brutalement et le cœur freine."},
+  {q:"Comment juger si le fœtus les tolère ?",o:["La ligne de base reste stable (≈ 130) et la variabilité est conservée entre les ralentissements : il les tolère","Il faut regarder la synchronisation","Il faut compter les ralentissements","Ils sont toujours mal tolérés"],a:0,e:"C'est l'idée de « mettre une pièce sur les ralentissements » : on regarde ce qui se passe entre eux."},
+  {q:"Quelle est ta conduite ?",o:["Changer la patiente de position, l'hydrater, respecter 90 ou 135 s de repos entre les contractions, et surveiller","Césarienne","Augmenter l'ocytocine","Faire pousser"],a:0,e:"Classification CNGOF : quasi normal."}]},
+ {t:"Le fœtus s'adapte",sub:"41 SA, déclenchement",ctx:"Primipare, 41 SA, déclenchée sous ocytocine. Dilatation à 6 cm. À l'admission, le tracé était normal, à 128 bpm. Ce segment couvre 40 minutes.",
+  sp:{seed:21,min:40,base:t=>128+t*.8,v:12,ctx:mkCtx(1.5,3,40,75,65,(i,t)=>({type:"var",depth:35+t*1.1,dur:40+t*1.1,fall:7+t*.4,rise:7+t*.6,sh:t<15,over:t>22,off:6}))},
+  steps:[
+  {q:"Comment évolue la ligne de base sur ces 40 minutes ?",o:["Elle monte d'environ 130 à 160 bpm (+20 à 25 %)","Elle reste stable vers 130 bpm","Elle descend","Elle est instable et illisible"],a:0,e:"Une hausse de plus de 10 à 15 % est significative."},
+  {q:"Comment évoluent les ralentissements ?",o:["Ils deviennent plus profonds et plus longs, perdent leurs épaules, s'arrondissent et sont suivis d'un overshoot","Ils s'atténuent","Ils deviennent précoces","Ils restent identiques"],a:0,e:"Les chémorécepteurs entrent en jeu à côté des barorécepteurs : la PO2 baisse."},
+  {q:"Comment est la variabilité entre les ralentissements ?",o:["Conservée","Réduite, sous 5 bpm","Absente","Sinusoïdale"],a:0,e:"Le cerveau reçoit encore assez d'énergie."},
+  {q:"Quel est ton diagnostic ?",o:["Hypoxie évolutive compensée","Hypoxie évolutive décompensée","Hypoxie aiguë","Tracé normal"],a:0,e:"La ligne de base monte (effet des catécholamines) et la variabilité est conservée."},
+  {q:"Quelle est ta conduite ?",o:["Réduire ou arrêter l'ocytocine, changer de position, hydrater, surveiller de près pendant 30 à 60 min, et discuter un test de seconde ligne","Naissance immédiate en code rouge","Ne rien changer","Augmenter l'ocytocine pour accélérer"],a:0,e:"On s'attend à ce que les ralentissements deviennent moins profonds et que la ligne de base redescende."}]},
+ {t:"Une heure plus tard",sub:"Même patiente, ocytocine poursuivie",ctx:"Même patiente, une heure plus tard. L'ocytocine n'a pas été diminuée. Tracé de 30 minutes.",
+  sp:{seed:22,min:30,base:165,v:t=>t<8?9:3,ctx:mkCtx(1.5,3,30,75,70,{type:"var",depth:65,dur:85,fall:18,rise:35,sh:false,flat:.3})},
+  steps:[
+  {q:"Quel est le rythme de base ?",o:["≈ 165 bpm","≈ 130 bpm","≈ 145 bpm","≈ 190 bpm"],a:0,e:"C'est une tachycardie qui s'est installée progressivement."},
+  {q:"Comment évolue la variabilité ?",o:["Elle s'effondre (sous 5 bpm) après les premières minutes","Elle reste conservée tout du long","On voit un zigzag","Elle est sinusoïdale"],a:0,e:"Compare le début du tracé et la suite."},
+  {q:"Comment qualifier les ralentissements ?",o:["Variables compliqués : plus de 60 s, profonds, sans épaules, remontée lente","Précoces","Variables non compliqués","Tardifs peu profonds"],a:0,e:"Les chémorécepteurs et les barorécepteurs sont tous deux en jeu."},
+  {q:"Que signifie la perte de variabilité ici ?",o:["Le fœtus décompense : son cerveau (système nerveux autonome) manque d'énergie","Il dort","C'est un effet de la péridurale","Rien de particulier"],a:0,e:"La ligne de base est montée d'abord, puis la variabilité baisse : c'est la logique d'une décompensation."},
+  {q:"Quelle classification CNGOF, et quelle conduite ?",o:["Pathologique : naissance rapide","Quasi normal : surveiller","Intermédiaire : attendre 30 à 60 min","Normal"],a:0,e:"Hypoxie évolutive décompensée."}]},
+ {t:"Juste après la péridurale",sub:"39 SA, 5 cm",ctx:"Deuxième pare, 39 SA, 5 cm. La péridurale a été posée il y a 15 minutes. Le tracé était normal jusque-là. Le ralentissement commence vers 15 min 30 et dure encore.",
+  sp:{seed:31,min:22,base:142,v:12,acc:[2,5,9],ctx:mkCtx(1,3,15,65,50,null),pro:[{t:15.5,dur:999,depth:75,flat:.8}]},
+  steps:[
+  {q:"Comment qualifier ce qui se passe à partir de la 15e minute ?",o:["Un ralentissement prolongé (plus de 3 min) : hypoxie aiguë","Une bradycardie","Un ralentissement variable","Le rythme maternel"],a:0,e:"On ne parle de bradycardie qu'au-delà de 10 min."},
+  {q:"Dans ce contexte, quelle est la cause la plus probable ?",o:["Une hypotension maternelle après la péridurale (cause iatrogène)","Une infection","Une anémie","Une hypoxie chronique"],a:0,e:"Les causes iatrogènes (hypotension, hyperstimulation) sont les plus fréquentes."},
+  {q:"Que fais-tu à 3 minutes ?",o:["Je préviens l'équipe","Je déclenche le code rouge","J'attends 10 min","Je fais pousser"],a:0,e:"C'est la règle des 3-6-9 : à 3 min, on donne l'alerte."},
+  {q:"Que fais-tu entre 3 et 6 minutes ?",o:["Toucher vaginal (procidence, rupture, sang noir), mesure et correction de la TA (décubitus latéral, remplissage, vasopresseur), vérification de l'activité utérine","Poser une deuxième péridurale","pH au scalp","Rompre les membranes"],a:0,e:"On cherche les 5 causes : 3 accidents et 2 causes iatrogènes."},
+  {q:"Le tracé d'avant était normal et la variabilité persiste pendant le ralentissement. Quel est le pronostic ?",o:["Le fœtus récupère dans environ 90 % des cas à 6 min et 95 % à 9 min","Très mauvais","Bradycardie terminale certaine","Impossible à dire"],a:0,e:"La variabilité conservée pendant les 3 premières minutes est rassurante."},
+  {q:"Il n'a pas récupéré à 9 minutes. Que fais-tu ?",o:["Code rouge : transfert au bloc et extraction dans les 15 min","J'attends 15 min de plus","Tocolyse seule","Je change le capteur"],a:0,e:"Au besoin sous anesthésie générale."}]},
+ {t:"Pendant les efforts expulsifs",sub:"Dilatation complète",ctx:"Primipare, dilatation complète. Elle pousse de façon dirigée depuis 20 minutes, sous ocytocine. Tracé de 30 minutes.",
+  sp:{seed:41,min:30,base:150,v:14,ctx:mkCtx(1,2,30,85,75,{type:"var",depth:60,dur:95,off:0,fall:10,rise:14,sh:false},{push:true})},
+  steps:[
+  {q:"Combien de temps le fœtus passe-t-il sur sa ligne de base entre deux ralentissements ?",o:["Moins de 60 s","Environ 2 min","Plus de 3 min","Il n'y a pas de ralentissement"],a:0,e:"Il n'a pas le temps de se réoxygéner."},
+  {q:"Et combien de temps dans chaque ralentissement ?",o:["Plus de 90 s","Moins de 30 s","Plus de 3 min","Environ 15 s"],a:0,e:"Le tracé prend un aspect en créneaux."},
+  {q:"Quel est ton diagnostic ?",o:["Hypoxie subaiguë","Hypoxie chronique","Ralentissements précoces","Hypoxie aiguë"],a:0,e:"Le fœtus passe plus de temps « en apnée » qu'« à la surface »."},
+  {q:"À quelle vitesse le pH baisse-t-il ?",o:["Environ 0,1 en 20 à 30 min","0,01 par minute","0,1 par heure","Il ne baisse pas"],a:0,e:"C'est trois fois moins vite que dans l'hypoxie aiguë."},
+  {q:"Quelle est ta conduite ?",o:["Arrêter les poussées et l'ocytocine, faire une tocolyse en cas d'hypercinésie, et extraire si ça persiste 10 à 15 min","La faire pousser plus fort pour finir vite","Analyser la variabilité pendant 30 min","Poser une péridurale"],a:0,e:"30 min de poussées en hypoxie subaiguë font perdre environ 0,1 de pH."},
+  {q:"Que transmets-tu au médecin ?",o:["« Hypoxie subaiguë »","« Ralentissements avec bonne récupération »","« Tracé un peu suspect »","« Rien à signaler »"],a:0,e:"Les mots que tu choisis déclenchent la bonne réaction."}]},
+ {t:"Consultation pour baisse des MAF",sub:"41 SA + 5",ctx:"41 SA + 5. Elle consulte pour une baisse des mouvements actifs fœtaux depuis la veille. Pas de contractions douloureuses. Tracé d'admission de 40 minutes.",
+  sp:{seed:51,min:40,base:158,v:3.8,ctx:mkCtx(2,4,40,60,30,{type:"late",depth:12,lag:30})},
+  steps:[
+  {q:"Comment est le rythme de base pour ce terme ?",o:["≈ 158 bpm : haut pour 41 SA + 5","≈ 130 bpm : normal","≈ 110 bpm : bas","≈ 180 bpm"],a:0,e:"À ce terme, on s'attend plutôt à 110-130 bpm, du fait de la maturation du parasympathique."},
+  {q:"Comment est la variabilité ?",o:["Réduite (environ 4 bpm) pendant 40 min, sans cycling","Normale","En zigzag","Sinusoïdale"],a:0,e:"Il n'y a aucune phase de veille."},
+  {q:"Y a-t-il des accélérations ?",o:["Non, aucune","Oui, nombreuses","Une seule","Ce sont des overshoots"],a:0,e:"Les accélérations sont les premières à disparaître."},
+  {q:"Comment qualifier les petits ralentissements ?",o:["Tardifs peu profonds : décalés et arrondis","Précoces","Variables typiques","Prolongés"],a:0,e:"Ils traduisent une réponse des chémorécepteurs."},
+  {q:"Quel est ton diagnostic ?",o:["Hypoxie chronique","Sommeil fœtal","Hypoxie aiguë","Tracé normal"],a:0,e:"Le contexte (terme dépassé, baisse des MAF), le rythme de base haut, la variabilité basse, l'absence de cycling et les tardifs vont tous dans ce sens."},
+  {q:"Quelle est ta conduite ?",o:["Ne pas ajouter de stress (pas d'ocytocine, pas de péridurale réflexe) et demander un avis : souvent une césarienne","Déclencher à l'ocytocine","La renvoyer à domicile","La revoir dans 48 h"],a:0,e:"Ce fœtus n'a plus de réserve."}]},
+ {t:"Rupture prolongée",sub:"38 SA, membranes rompues depuis 30 h",ctx:"38 SA. Membranes rompues depuis 30 heures, dilatation à 4 cm, température 37,8 °C, CRP en attente. Tracé de 40 minutes.",
+  sp:{seed:61,min:40,base:t=>140+t*.75,v:t=>t>18&&(t%7)<2.2?46:12,ctx:mkCtx(1,3.5,40,60,40,null)},
+  steps:[
+  {q:"Comment évolue la ligne de base ?",o:["Elle monte d'environ 140 à 170 bpm","Elle reste stable à 140 bpm","Elle baisse","Elle oscille de façon régulière"],a:0,e:"C'est une hausse de plus de 10 %."},
+  {q:"Quel aspect apparaît par intermittence après la 20e minute ?",o:["Un zigzag : variabilité de plus de 25 bpm pendant plus de 1 min 30","Un aspect sinusoïdal","Une variabilité absente","Des ralentissements précoces"],a:0,e:"Le système nerveux autonome est hyperexcité."},
+  {q:"Il n'y a aucun ralentissement. Quelle est ton interprétation ?",o:["Une inflammation ou une infection intra-amniotique qui touche le système nerveux autonome du fœtus","Une hypoxie évolutive compensée","Un sommeil fœtal","Le rythme maternel"],a:0,e:"Sans ralentissement, il n'y a pas de stress hypoxique. La fièvre et la CRP n'apparaissent que tardivement."},
+  {q:"Un pH au scalp aiderait-il ?",o:["Non : il ne s'agit pas d'une asphyxie","Oui, il est indispensable","Oui, avec un STAN","Seulement à dilatation complète"],a:0,e:"Le pH peut être normal alors que le cerveau est lésé."},
+  {q:"Que faut-il garder en tête ?",o:["Un fœtus infecté ne se défend pas contre l'hypoxie : éviter tout stress, donner des antibiotiques, réévaluer vite","On peut attendre que la fièvre apparaisse","Le tracé va forcément se normaliser","Il faut augmenter l'ocytocine"],a:0,e:"Le score de chorioamniotite aide à décider."}]},
+ {t:"Un tracé qui ondule",sub:"37 SA + 3, baisse des MAF",ctx:"Primipare, 37 SA + 3. Baisse des mouvements actifs fœtaux depuis 6 heures. Tracé de 35 minutes.",
+  sp:{seed:71,min:35,base:140,v:12,sin:{amp:12,per:40},ctx:mkCtx(3,6,35,60,25,null)},
+  steps:[
+  {q:"Quel aspect a ce tracé ?",o:["Sinusoïdal : ondulation lisse et régulière d'environ 12 bpm, environ un cycle toutes les 40 s, pendant plus de 30 min","Une variabilité normale","Un zigzag","Du cycling"],a:0,e:"Il n'y a ni accélération ni vraie variabilité."},
+  {q:"Ces ondulations sont-elles de la variabilité ?",o:["Non, ce sont des cycles : la vraie variabilité est presque absente","Oui","Seulement la nuit","Oui, si elles dépassent 25 bpm"],a:0,e:"La variabilité, c'est le « crochetage » battement par battement."},
+  {q:"Quelle étiologie recherches-tu en premier ?",o:["Une anémie fœtale","Un sommeil","La péridurale","Une hypoxie aiguë"],a:0,e:"Causes possibles : hémorragie de Benckiser, transfusion fœto-maternelle, allo-immunisation."},
+  {q:"Quels examens demandes-tu ?",o:["Un test de Kleihauer et une vélocimétrie de l'artère cérébrale moyenne","Une CRP","Un pH au scalp","Un Doppler utérin"],a:0,e:"Dans le cas du cours, l'enfant est né à pH 6,99 avec une Hb à 4,6 g/dL."},
+  {q:"Quelle classification CNGOF ?",o:["Pathologique","Normal","Quasi normal","Intermédiaire"],a:0,e:"Un tracé sinusoïdal est classé pathologique."}]},
+ {t:"Contractions sous ocytocine",sub:"40 SA, déclenchement",ctx:"Deuxième pare, 40 SA, déclenchée sous ocytocine. Dilatation à 5 cm. Tracé de 30 minutes.",
+  sp:{seed:81,min:30,base:150,v:9,ctx:mkCtx(1,1.7,30,55,70,{type:"late",depth:24,lag:24})},
+  steps:[
+  {q:"Combien y a-t-il de contractions en 10 minutes ?",o:["5 : hypercinésie de fréquence","2 à 3","3 à 4","1"],a:0,e:"En travail induit, il faut au moins 135 s de repos entre les contractions. Ici, ce n'est pas respecté."},
+  {q:"De quel type de ralentissement s'agit-il ?",o:["Tardifs : décalés, point le plus bas après le sommet de la contraction, retour lent","Précoces","Variables","Prolongés"],a:0,e:"Ils commencent environ 20 à 30 s après le début de la contraction."},
+  {q:"Quels récepteurs sont en jeu ?",o:["Les chémorécepteurs","Les barorécepteurs","Les mécanorécepteurs","Aucun"],a:0,e:"Le fœtus manque d'O2 : son cœur se protège."},
+  {q:"Que regardes-tu pour juger l'état du fœtus ?",o:["La ligne de base (compensation) et la variabilité (décompensation) : ici environ 150 bpm, variabilité un peu basse","Rien de particulier","La synchronisation","Le nombre de MAF"],a:0,e:"Devant des tardifs, la question à se poser est : comment va le cerveau ?"},
+  {q:"Quelle est ta conduite immédiate ?",o:["Réanimation intra-utérine : arrêt de l'ocytocine, décubitus latéral, hydratation, tocolyse si ça persiste ; réévaluer après 10 à 15 min","Augmenter l'ocytocine","La faire pousser","Poser une péridurale"],a:0,e:"L'activité utérine est un facteur sur lequel on peut agir."}]},
+ {t:"Prééclampsie sévère",sub:"34 SA, RCIU connu",ctx:"34 SA, prééclampsie sévère, RCIU connu. Elle consulte pour des céphalées. Aucun traitement sédatif. Tracé de 30 minutes.",
+  sp:{seed:91,min:30,base:150,v:1.2,ctx:mkCtx(2,3.5,30,60,35,{type:"late",depth:10,lag:30})},
+  steps:[
+  {q:"Comment est la variabilité ?",o:["Quasi absente (moins de 3 bpm)","Normale","Réduite, entre 3 et 5 bpm","En zigzag"],a:0,e:"Le tracé est plat."},
+  {q:"Y a-t-il des accélérations ?",o:["Non, aucune","Oui","Nombreuses","Une seule"],a:0,e:"Le fœtus ne réagit plus."},
+  {q:"Quelle classification CNGOF ?",o:["Préterminal","Intermédiaire","Quasi normal","Normal"],a:0,e:"Variabilité absente et aucune réactivité, avec ou sans ralentissements."},
+  {q:"Que signifie ce tracé ?",o:["Le cerveau ne régule plus : risque majeur d'acidose","Un sommeil profond","Un artefact","Rien d'inquiétant"],a:0,e:"En l'absence de médicament pour l'expliquer, ce tracé impose d'agir."},
+  {q:"Quelle est ta conduite ?",o:["Extraction en urgence","La revoir dans 1 h","Déclencher","Stimuler le fœtus et attendre"],a:0,e:"C'est un risque majeur d'acidose."}]}
+];
+
+const CRIT=[
+ {k:"Rythme de base",s:"Hors ralentissements, sur la partie la plus récente du tracé",o:["< 90","90–100","100–110","110–160","160–180","> 180"]},
+ {k:"Variabilité",s:"Amplitude hors ralentissements",o:["Absente (< 3)","Réduite (3–5)","Normale (6–25)","Augmentée (> 25)","Sinusoïdale"]},
+ {k:"Accélérations",s:"> 15 bpm pendant > 15 s",o:["Présentes","Absentes"]},
+ {k:"Ralentissements",s:"Type dominant",o:["Aucun","Précoces","Variables typiques","Variables atypiques","Tardifs","Prolongé (> 3 min)"]},
+ {k:"Activité utérine",s:"Fréquence et repos entre deux CU",o:["Normale (≤ 5 CU/10 min, repos > 90 s)","Hypercinésie (> 5 CU/10 min, repos court)"]},
+ {k:"Classification CNGOF",s:"5 niveaux",o:["Normal","Quasi-normal","Intermédiaire","Pathologique","Préterminal"]},
+ {k:"Type de stress",s:"Approche physiologique",o:["Aucun stress","Stress non hypoxique (infection, anémie)","Hypoxie aiguë","Hypoxie subaiguë","Hypoxie évolutive compensée","Hypoxie évolutive décompensée","Hypoxie chronique"],wide:true},
+ {k:"Prise en charge",s:"La conduite la plus adaptée",o:["Poursuivre le travail, surveillance habituelle","Réduire le stress : baisser ou arrêter le Syntocinon, DLG, remplissage, tocolyse si hypercinésie ; réévaluer à 30-60 min, seconde ligne si besoin","Réanimation intra-utérine immédiate ; extraction si l'hypoxie persiste 10-15 min malgré la tocolyse","Règle des 3-6-9 : alerter, chercher la cause ; accident → naissance la plus rapide possible","Mesures correctives rapides et naissance rapide si pas d'amélioration","Naissance immédiate : senior, anesthésiste, pédiatre, bloc prêt","Éviter tout stress hypoxique supplémentaire, prévenir l'équipe, accélérer la naissance","Traiter la cause infectieuse, surveillance rapprochée, seuil d'extraction abaissé"],wide:true}
+];
+const GRID=[
+ {a:[3,2,0,0,0,0,0,0],e:["Ligne de base stable autour de 135 bpm.","Normale, autour de 10-15 bpm. La phase plus plate entre 14 et 34 min est un sommeil fœtal (cycling), pas une variabilité réduite.","Plusieurs hausses de plus de 15 bpm pendant plus de 15 s.","Aucune baisse liée aux contractions.","Environ 3 CU par 10 min, repos bien supérieur à 90 s.","Tous les critères sont normaux.","Sans ralentissement, il n'y a pas de stress hypoxique.","Tracé normal : on poursuit la surveillance."],sum:"Tracé normal avec cycling : très forte valeur prédictive négative d'hypoxie. Garde-le en tête pour comparer les autres cas."},
+ {a:[3,2,0,1,0,1,0,0],e:["Stable autour de 140 bpm.","Oscillations d'environ 10-15 bpm.","Deux hausses de plus de 15 bpm en début de tracé.","Synchrones de la contraction, nadir au sommet, peu profonds (~20 bpm) : compression de la tête (mécanorécepteurs).","Environ 3-4 CU par 10 min, repos d'environ 95 s.","Des ralentissements précoces suffisent à classer le tracé quasi normal.","Réflexe bénin : la tête engagée est comprimée, sans manque d'O2.","Pas de manque d'O2 : on poursuit le travail."],sum:"Ralentissements précoces à 9 cm, tête engagée : plausibles et bénins."},
+ {a:[3,2,0,2,0,1,0,0],e:["Stable autour de 130 bpm entre les ralentissements.","Conservée entre les ralentissements.","Quelques hausses de plus de 15 bpm.","Chute et remontée abruptes, forme changeante, épaules, moins de 60 s et moins de 60 bpm.","3 CU par 10 min, repos supérieur à 90 s.","Variables de moins de 60 s et moins de 60 bpm : quasi normal.","Compression du cordon bien tolérée (barorécepteurs) : ligne de base stable et variabilité conservée.","Le fœtus tolère : on poursuit, en changeant de position et en hydratant si besoin."],sum:"Variables typiques bien tolérés : on « met une pièce » sur les ralentissements et on regarde entre eux."},
+ {a:[3,2,1,3,0,3,4,1],e:["Sur la partie récente, environ 155-160 bpm : encore dans 110-160, mais elle est montée depuis 130 (+20 %).","Conservée entre les ralentissements.","Aucune hausse de plus de 15 bpm.","Ils dépassent 60 s, deviennent profonds, perdent leurs épaules, s'arrondissent et sont suivis d'un overshoot.","Environ 3 CU par 10 min, repos d'environ 100 s (sous ocytocine, viser 135 s).","Variables de plus de 60 s : pathologique.","Ligne de base qui monte (catécholamines) et variabilité conservée : le fœtus compense.","On réduit le stress et on réévalue dans 30 à 60 min."],sum:"Hypoxie évolutive compensée : c'est le moment d'agir sur l'ocytocine."},
+ {a:[4,1,1,3,0,3,5,4],e:["Environ 165 bpm : tachycardie.","Elle s'effondre vers 3 bpm après les premières minutes.","Aucune.","Profonds, plus de 60 s, sans épaules, remontée lente.","Environ 3 CU par 10 min.","Variables atypiques et variabilité réduite : pathologique.","Après la montée de la ligne de base, la perte de variabilité signe la décompensation : le cerveau manque d'énergie.","Mesures correctives immédiates et naissance rapide si le tracé ne s'améliore pas."],sum:"Hypoxie évolutive décompensée : la même patiente qu'au cas 4, une heure plus tard, sans que l'ocytocine ait été diminuée."},
+ {a:[3,2,0,5,0,2,2,3],e:["142 bpm avant le ralentissement.","Normale avant, et encore présente dans le ralentissement.","Plusieurs avant l'événement.","Chute vers 65-70 bpm depuis plus de 3 min.","Contractions normales avant l'événement.","Un ralentissement prolongé de plus de 3 min, isolé : intermédiaire.","Ralentissement prolongé juste après la péridurale : hypoxie aiguë, probablement par hypotension maternelle.","Alerte à 3 min, recherche des causes de 3 à 6 min, code rouge à 9 min sans récupération."],sum:"Hypoxie aiguë iatrogène avec variabilité conservée : récupération probable (90 % à 6 min, 95 % à 9 min)."},
+ {a:[3,2,1,3,1,3,3,2],e:["Autour de 150 bpm.","Conservée sur les courts retours à la ligne de base.","Aucune.","Profonds (~60 bpm), environ 95 s, sans épaules.","Une CU toutes les 2 min avec poussées : repos d'environ 30 s.","Variables de plus de 60 s : pathologique.","Moins de 60 s sur la ligne de base, plus de 90 s dans les ralentissements : aspect en créneaux.","Arrêter les poussées et le Syntocinon, tocolyse ; extraction si ça persiste 10-15 min."],sum:"Hypoxie subaiguë : le pH perd 0,1 en 20-30 min. À transmettre avec ces mots-là."},
+ {a:[3,1,1,4,0,3,6,6],e:["Environ 158 bpm : dans la norme, mais haut pour 41 SA + 5.","Autour de 4 bpm pendant 40 min, sans cycling.","Aucune.","Petits ralentissements décalés et arrondis après chaque contraction.","Une CU toutes les 4 min.","Tardifs répétés : pathologique.","Terme dépassé et baisse des MAF + rythme de base haut + variabilité basse sans cycling + tardifs.","Ce fœtus n'a plus de réserve : pas d'ocytocine ni de péridurale réflexe, avis senior, naissance souvent par césarienne."],sum:"Hypoxie chronique : à reconnaître dès le tracé d'admission."},
+ {a:[4,3,1,0,0,2,1,7],e:["Montée progressive de 140 à environ 170 bpm.","Épisodes de zigzag : plus de 25 bpm pendant plus de 1 min 30.","Aucune.","Aucune baisse liée aux contractions.","Une CU toutes les 3-4 min.","Rythme de base 160-180 (quasi normal) + variabilité > 25 (intermédiaire) : intermédiaire.","Montée de plus de 10 % et zigzag sans ralentissement après une rupture prolongée : inflammation, pas d'hypoxie.","Antibiotiques et surveillance rapprochée : un fœtus infecté ne se défend pas contre l'hypoxie."],sum:"Infection intra-amniotique : le fœtus est atteint avant que la fièvre et la CRP apparaissent."},
+ {a:[3,4,1,0,0,3,1,5],e:["Autour de 140 bpm.","Ondulation lisse et régulière (environ 1 cycle toutes les 40 s, 12 bpm) depuis plus de 30 min.","Aucune.","Aucun.","Quelques CU espacées.","Sinusoïdal : pathologique.","Tracé sinusoïdal avec baisse des MAF : anémie fœtale jusqu'à preuve du contraire (Kleihauer, vélocimétrie de l'ACM).","Anémie sévère suspectée : naissance immédiate, pédiatre prévenu (transfusion possible)."],sum:"Tracé sinusoïdal : penser d'abord à l'anémie fœtale."},
+ {a:[3,2,1,4,1,3,4,1],e:["Autour de 150 bpm.","Autour de 8-10 bpm.","Aucune.","Décalés de 20-30 s, nadir après l'acmé, retour lent.","Environ 6 CU par 10 min sous ocytocine : hypercinésie.","Tardifs répétés : pathologique.","Les chémorécepteurs sont en jeu, mais la ligne de base et la variabilité tiennent : le fœtus compense.","Baisser ou arrêter le Syntocinon, DLG, tocolyse si l'hypercinésie persiste, puis réévaluer."],sum:"L'activité utérine est le facteur sur lequel on peut agir."},
+ {a:[3,0,1,4,0,4,6,5],e:["Autour de 150 bpm.","Quasi plate, moins de 3 bpm.","Aucune.","Petits ralentissements tardifs.","CU espacées.","Variabilité inférieure à 3 bpm et aucune réactivité : préterminal.","Prééclampsie sévère et RCIU : hypoxie chronique arrivée au stade préterminal.","Risque majeur d'acidose : naissance immédiate."],sum:"Tracé préterminal : on agit tout de suite."}
+];
+function runTraces(idx){
+ if(idx==null){
+  app.innerHTML=head("Lecture de RCF","Choisis un cas",false)+`<div class="panel"><p style="color:var(--muted)">Pour chaque tracé : lis le contexte, coche les 8 critères, puis clique sur « Corriger ».</p><div class="case-list">${TRACES.map((c,k)=>`<button class="case-btn" data-k="${k}"><b>Cas ${k+1} · ${esc(c.t)}</b><span>${esc(c.sub)}${store["tr_"+k]!=null?` · ${Math.round(store["tr_"+k]*8/100)} / 8`:""}</span></button>`).join("")}</div></div>`;
+  app.querySelectorAll(".case-btn").forEach(b=>b.onclick=()=>runTraces(+b.dataset.k));return}
+ const c=TRACES[idx],g=GRID[idx];const sel=Array(CRIT.length).fill(null);let checked=false,scrollX=0;
+ function render(){
+  const score=checked?sel.filter((v,i)=>v===g.a[i]).length:0;
+  app.innerHTML=`<div class="game-head"><div class="row" style="justify-content:space-between"><h2>Cas ${idx+1}</h2><span class="tag">${esc(c.sub)}</span></div></div><div class="panel">
+   <div class="ctg-box" id="cbox"><canvas id="trc" role="img" aria-label="Tracé de rythme cardiaque fœtal et tocométrie"></canvas></div>
+   <div class="legend"><span><i style="background:#141414"></i>RCF (bpm)</span><span><i style="background:#3b4ba0"></i>Tocométrie (mmHg)</span><span>1 grand carreau = 1 min · zone teintée = 110-160 bpm · fais défiler le tracé</span></div>
+   <div class="case-ctx" style="border-left-color:var(--trace);background:var(--paper)"><b>Contexte</b><br>${esc(c.ctx)}</div>
+   <div class="crit-grid">${CRIT.map((cr,i)=>{const ok=checked&&sel[i]===g.a[i];return `<div class="crit ${cr.wide?"wide":""} ${checked?(ok?"ok":"bad"):""}"><h3>${esc(cr.k)}</h3><p class="sub">${esc(cr.s)}</p><div class="crit-o ${cr.wide?"col":""}">${cr.o.map((t,k)=>`<button class="co ${sel[i]===k?"on":""} ${checked&&k===g.a[i]?"right":""}" data-i="${i}" data-k="${k}" ${checked?"disabled":""}>${esc(t)}</button>`).join("")}</div>${checked?`<p class="fb"><b class="${ok?"j":"f"}">${ok?"Juste.":"Faux."}</b> ${ok?"":`Réponse : ${esc(cr.o[g.a[i]])}. `}${esc(g.e[i])}</p>`:""}</div>`}).join("")}</div>
+   <div class="row"><button class="btn" id="corr" ${checked||sel.includes(null)?"disabled":""}>Corriger</button><button class="btn alt" id="nxt">${idx+1<TRACES.length?"Cas suivant":"Liste des cas"}</button><button class="btn alt" id="rst">Recommencer ce cas</button></div>
+   ${checked?`<div class="sumbox"><h3>${score} / 8 sur ce cas</h3><p>${esc(g.sum)}</p></div>`:sel.includes(null)?`<p class="sub">Coche les ${CRIT.length} critères pour pouvoir corriger (${sel.filter(v=>v!==null).length}/${CRIT.length}).</p>`:""}
+  </div>`;
+  drawTrace($("#trc"),c.sp);const box=$("#cbox");box.scrollLeft=scrollX;box.onscroll=()=>{scrollX=box.scrollLeft};
+  app.querySelectorAll(".co").forEach(b=>b.onclick=()=>{sel[+b.dataset.i]=+b.dataset.k;const y=window.scrollY;render();window.scrollTo(0,y)});
+  $("#corr").onclick=()=>{checked=true;const s=sel.filter((v,i)=>v===g.a[i]).length;store["tr_"+idx]=Math.round(s/8*100);save();best("traces",s,8);const y=window.scrollY;render();window.scrollTo(0,y)};
+  $("#nxt").onclick=()=>runTraces(idx+1<TRACES.length?idx+1:undefined);
+  $("#rst").onclick=()=>runTraces(idx);
+ }
+ render();window.scrollTo(0,0);
+}
+
+/* ================= TRACÉ ANIMÉ ================= */
+let raf=null;
+function drawCTG(){
+ const cv=$("#ctg");if(!cv)return;cancelAnimationFrame(raf);
+ const ctx=cv.getContext("2d");const dpr=window.devicePixelRatio||1;
+ const W=cv.clientWidth,H=120;cv.width=W*dpr;cv.height=H*dpr;ctx.scale(dpr,dpr);
+ const css=getComputedStyle(document.documentElement);const col=v=>css.getPropertyValue(v).trim();
+ const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+ // fréquence 160→60 bpm mappée sur 10..80 px ; contractions en bas
+ const fhr=x=>{const t=x/90;let base=140+Math.sin(x*1.7)*3+Math.sin(x*5.3)*2;const ph=t%3;const acc=ph>.4&&ph<.8?Math.sin((ph-.4)/.4*Math.PI)*18:0;const dec=ph>1.8&&ph<2.4?-Math.sin((ph-1.8)/.6*Math.PI)*35:0;return base+acc+dec};
+ const toco=x=>{const ph=(x/90)%3;return ph>1.6&&ph<2.4?Math.sin((ph-1.6)/.8*Math.PI)*28:0};
+ const y=b=>10+(170-b)/(170-90)*60;
+ let off=0;
+ function frame(){
+  ctx.clearRect(0,0,W,H);
+  ctx.strokeStyle=col("--grid-strong");ctx.lineWidth=1;ctx.setLineDash([2,4]);[110,160].forEach(b=>{ctx.beginPath();ctx.moveTo(0,y(b));ctx.lineTo(W,y(b));ctx.stroke()});ctx.setLineDash([]);
+  ctx.fillStyle=col("--muted");ctx.font="10px "+col("--f-mono");ctx.fillText("160",4,y(160)-3);ctx.fillText("110",4,y(110)-3);
+  ctx.strokeStyle=col("--toco");ctx.lineWidth=1.5;ctx.beginPath();for(let x=0;x<=W;x+=2){const yy=H-6-toco(x+off);x?ctx.lineTo(x,yy):ctx.moveTo(x,yy)}ctx.stroke();
+  ctx.strokeStyle=col("--trace");ctx.lineWidth=2;ctx.beginPath();for(let x=0;x<=W;x+=2){const yy=y(fhr(x+off));x?ctx.lineTo(x,yy):ctx.moveTo(x,yy)}ctx.stroke();
+  if(!reduce){off+=.6;raf=requestAnimationFrame(frame)}
+ }
+ frame();
+}
+addEventListener("resize",()=>{if($("#ctg"))drawCTG()});
+
+/* ================= ROUTEUR ================= */
+function route(){
+ clearInterval(vfTimer);cancelAnimationFrame(raf);
+ const h=location.hash.replace("#","");
+ if(GAMES[h])GAMES[h].run();else runHome();
+ window.scrollTo(0,0);
+}
+addEventListener("hashchange",route);
+route();
+</script>
+</body>
+</html>
